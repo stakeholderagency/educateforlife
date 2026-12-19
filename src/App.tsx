@@ -9,6 +9,7 @@ import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 import ProfileSetup from "./pages/ProfileSetup";
 import Dashboard from "./pages/Dashboard";
+import Hub from "./pages/Hub";
 import CommunityOverview from "./pages/CommunityOverview";
 import Members from "./pages/Members";
 import MemberProfile from "./pages/MemberProfile";
@@ -43,6 +44,7 @@ const App = () => (
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/hub" element={<Hub />} />
             <Route path="/timeline" element={<Timeline />} />
             <Route path="/memorandum" element={<Memorandum />} />
             <Route path="/programs" element={<Programs />} />
