@@ -8,6 +8,7 @@
 // legacy-invite registers this URL with Brevo on its first send. The token is an
 // HMAC of the service key, so only Brevo (which was given the URL) can post here.
 // Unknown addresses are stored too, so an unsubscribe is never lost.
+// Unsubscribes and spam reports also take the member out of the directory.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -76,6 +77,12 @@ Deno.serve(async (req) => {
 
     const { error } = await db.from("email_contacts").upsert(row, { onConflict: "email" });
     if (!error) stored++;
+
+    // Unsubscribing (or a spam report) removes the member from the directory and
+    // lists them for admins. remove_member() ignores addresses it does not know.
+    if (kind === "unsubscribed" || kind === "spam") {
+      await db.rpc("remove_member", { _email: email, _reason: kind === "spam" ? "spam_report" : "unsubscribed" });
+    }
   }
   // Always 200 for well-formed calls so Brevo does not retry forever.
   return json(200, { ok: true, stored });
