@@ -2,3 +2,6 @@ project_id = "xrqjoivtqxkrwwwkllgc"
 
 [functions.video-room]
 verify_jwt = false
+
+[functions.legacy-invite]
+verify_jwt = false

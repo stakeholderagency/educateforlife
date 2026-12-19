@@ -26,6 +26,7 @@ import Library from "./pages/Library";
 import Chat from "./pages/Chat";
 import Skills from "./pages/Skills";
 import SkillDetail from "./pages/SkillDetail";
+import LegacyActivate from "./pages/LegacyActivate";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -58,6 +59,7 @@ const App = () => (
             <Route path="/auth" element={<Auth />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/profile/setup" element={<ProfileSetup />} />
+            <Route path="/legacy/activate" element={<LegacyActivate />} />
             <Route path="/members" element={<CommunityOverview />} />
             <Route path="/members/directory" element={<Members />} />
             <Route path="/members/legacy/:id" element={<LegacyMemberProfile />} />
