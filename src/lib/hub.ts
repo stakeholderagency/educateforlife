@@ -48,9 +48,12 @@ export type HubEvent = {
   starts_at: string;
   ends_at: string | null;
   location_url: string | null;
+  location_kind: 'townhall' | 'group' | 'link' | 'in_person';
+  address: string | null;
   team_id: string | null;
   going: number;
   imGoing: boolean;
+  myStatus: string | null;
 };
 
 export type WorkGroup = {
