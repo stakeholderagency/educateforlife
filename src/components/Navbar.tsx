@@ -16,6 +16,7 @@ import logo from "/logo.png";
 type NavLink = { label: string; href: string; authOnly?: boolean; children?: { label: string; href: string }[] };
 
 const navLinks: NavLink[] = [
+  { label: "Hub", href: "/hub", authOnly: true },
   {
     label: "About",
     href: "/#about",
