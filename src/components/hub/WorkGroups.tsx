@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronDown, Plus, Users, Video, X } from 'lucide-react';
+import { Check, ChevronDown, Mail, Plus, Users, Video, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { skills as skillCatalogue } from '@/data/skills';
 import type { WorkGroup } from '@/lib/hub';
+import InviteToGroupDialog from './InviteToGroupDialog';
 
 const SHOWN = 5;
 
@@ -29,6 +30,7 @@ const WorkGroups = ({ groups, since, onChanged }: {
   const [openId, setOpenId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [inviting, setInviting] = useState<{ id: string; name: string } | null>(null);
 
   // Your own groups first, then the newest.
   const sorted = [...groups].sort((a, b) => Number(!!b.my_role) - Number(!!a.my_role));
@@ -52,7 +54,8 @@ const WorkGroups = ({ groups, since, onChanged }: {
       <div className="space-y-2.5">
         {shown.map((g) => (
           <GroupCard key={g.id} group={g} tag={tagOf(g, since)} open={openId === g.id}
-            onToggle={() => setOpenId(openId === g.id ? null : g.id)} onChanged={onChanged} />
+            onToggle={() => setOpenId(openId === g.id ? null : g.id)} onChanged={onChanged}
+            onInvite={() => setInviting({ id: g.id, name: g.name })} />
         ))}
       </div>
 
@@ -63,15 +66,18 @@ const WorkGroups = ({ groups, since, onChanged }: {
       {starting && (
         <StartWorkGroupDialog
           onClose={() => setStarting(false)}
-          onCreated={(id) => { setStarting(false); setOpenId(id); onChanged(); }}
+          onCreated={(id, name) => { setStarting(false); setOpenId(id); onChanged(); setInviting({ id, name }); }}
         />
+      )}
+      {inviting && (
+        <InviteToGroupDialog groupId={inviting.id} groupName={inviting.name} onClose={() => setInviting(null)} onChanged={onChanged} />
       )}
     </section>
   );
 };
 
-const GroupCard = ({ group: g, tag, open, onToggle, onChanged }: {
-  group: WorkGroup; tag: { text: string; cls: string }; open: boolean; onToggle: () => void; onChanged: () => void;
+const GroupCard = ({ group: g, tag, open, onToggle, onChanged, onInvite }: {
+  group: WorkGroup; tag: { text: string; cls: string }; open: boolean; onToggle: () => void; onChanged: () => void; onInvite: () => void;
 }) => {
   const [busy, setBusy] = useState(false);
   const [requests, setRequests] = useState<{ user_id: string; name: string }[] | null>(null);
@@ -127,6 +133,9 @@ const GroupCard = ({ group: g, tag, open, onToggle, onChanged }: {
             {g.my_role ? (
               <>
                 <Button size="sm" asChild><Link to={`/teams/${g.id}/room`}><Video className="w-4 h-4 mr-1.5" /> Group room</Link></Button>
+                {g.my_role === 'lead' && (
+                  <Button size="sm" variant="outline" onClick={onInvite}><Mail className="w-4 h-4 mr-1.5" /> Invite people</Button>
+                )}
                 <Button size="sm" variant="ghost" disabled={busy}
                   onClick={() => window.confirm(`Leave ${g.name}?`) && run(() => supabase.rpc('leave_work_group', { _team_id: g.id }), 'You left the group')}>
                   Leave
@@ -164,7 +173,7 @@ const GroupCard = ({ group: g, tag, open, onToggle, onChanged }: {
   );
 };
 
-const StartWorkGroupDialog = ({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) => {
+const StartWorkGroupDialog = ({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string, name: string) => void }) => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [skillQuery, setSkillQuery] = useState('');
@@ -189,7 +198,7 @@ const StartWorkGroupDialog = ({ onClose, onCreated }: { onClose: () => void; onC
       return;
     }
     toast.success(`${name.trim()} is live in the Hub`);
-    onCreated(data as string);
+    onCreated(data as string, name.trim());
   };
 
   return (

@@ -10,6 +10,11 @@ import ResetPassword from "./pages/ResetPassword";
 import ProfileSetup from "./pages/ProfileSetup";
 import Dashboard from "./pages/Dashboard";
 import Hub from "./pages/Hub";
+import EventPage from "./pages/EventPage";
+import EventForm from "./pages/EventForm";
+import GuestEvent from "./pages/GuestEvent";
+import GroupInvite from "./pages/GroupInvite";
+import AdminEventHosts from "./pages/AdminEventHosts";
 import CommunityOverview from "./pages/CommunityOverview";
 import Members from "./pages/Members";
 import MemberProfile from "./pages/MemberProfile";
@@ -45,6 +50,11 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/hub" element={<Hub />} />
+            <Route path="/events/new" element={<EventForm />} />
+            <Route path="/events/:id" element={<EventPage />} />
+            <Route path="/events/:id/edit" element={<EventForm />} />
+            <Route path="/guest" element={<GuestEvent />} />
+            <Route path="/invite" element={<GroupInvite />} />
             <Route path="/timeline" element={<Timeline />} />
             <Route path="/memorandum" element={<Memorandum />} />
             <Route path="/programs" element={<Programs />} />
@@ -52,6 +62,7 @@ const App = () => (
             <Route path="/admin" element={<Admin />} />
             <Route path="/admin/applications" element={<AdminApplications />} />
             <Route path="/admin/removed" element={<AdminRemoved />} />
+            <Route path="/admin/event-hosts" element={<AdminEventHosts />} />
             <Route path="/code-of-conduct" element={<CodeOfConduct />} />
             <Route path="/code-of-conduct/draft" element={<Navigate to="/code-of-conduct" replace />} />
             <Route path="/townhall" element={<Townhall />} />

@@ -34,3 +34,13 @@ The members' home base (migration `20261220090000_activity_hub.sql`): Townhall b
 - **Since your last visit** = `hub_visits` (not a profiles column, so `updated_at` stays meaningful) + `hub_since()`; the page reads the counts, then calls `mark_hub_visit()`.
 - **Who is in the Townhall** comes from the shared chat presence channel: the Townhall page tracks `room: 'townhall'` while the member is in the call.
 
+### Events and invitations (migration `20261221090000_events_invites.sql`)
+
+- **Events** have a place (`location_kind`: townhall, group, link, in_person), seats (`capacity`, enforced by the `check_event_seats` trigger, accepted guests count), `guests_per_member`, reminder flags and a `series_id` for repeats (weekly x12 or monthly nth weekday x6, created as separate rows by `pages/EventForm.tsx`). Pages: `/events/:id` (RSVP going/maybe/no, calendar links, comments in `event_comments`, invite a guest), `/events/new`, `/events/:id/edit`.
+- **Who creates events**: admins, members in `event_hosts` (given at `/admin/event-hosts`, see `can_host_events()`), and work group leads for their own group (kind `workgroup`).
+- **Notifications** (`notifications`, the bell in the navbar, realtime) are written only server-side via `notify()`.
+- **Reminders**: pg_cron job `hub-event-reminders` (migration `20261221090100`) calls the `hub-mail` edge function every 10 minutes; `claim_due_reminders()` hands out each 1-day / 2-hour reminder once (log in `event_reminders_sent`) and writes the in-app notification; hub-mail emails members and accepted guests via Brevo.
+- **Guests** (`event_guests`): invited from the event page through hub-mail; their page is `/guest?token=` (answer, details, and the Townhall room from 10 minutes before for `location_kind = 'townhall'`). Members' emails get an in-app notice instead.
+- **Work group invitations** (`work_group_invitations`): leads invite by name and email (hub-mail `invite_group`, 20 a day, links last 30 days). Existing members are added directly. `/invite?token=` creates the account (`auth.admin.createUser`, Code of Conduct consent in metadata), joins the group, signs in with a magic-link token and goes to profile setup.
+- Invitation tokens are an HMAC of the row id with the service role key (so reminders can repeat a guest's link); only the SHA-256 hash is stored. Rotating the service key breaks open invitation links.
+

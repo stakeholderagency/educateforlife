@@ -40,6 +40,7 @@ const Hub = () => {
   const [lastVisit, setLastVisit] = useState<string | null | undefined>(undefined);
   const [since, setSince] = useState<Since | null>(null);
   const [events, setEvents] = useState<HubEvent[]>([]);
+  const [canHost, setCanHost] = useState(false);
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [groups, setGroups] = useState<WorkGroup[]>([]);
   const [application, setApplication] = useState<ApplicationStatus | null>(null);
@@ -63,7 +64,7 @@ const Hub = () => {
     if (!user) return;
     const { data } = await supabase
       .from('community_events')
-      .select('*, community_event_attendees(user_id)')
+      .select('*, community_event_attendees(user_id, status)')
       .gte('starts_at', new Date(Date.now() - 3 * 3600_000).toISOString())
       .order('starts_at')
       .limit(12);
@@ -72,13 +73,20 @@ const Hub = () => {
       .filter((e) => new Date(e.ends_at ?? new Date(e.starts_at).getTime() + 2 * 3600_000).getTime() > now)
       .slice(0, 6)
       .map((e) => {
-        const attendees = (e.community_event_attendees ?? []) as { user_id: string }[];
+        const attendees = (e.community_event_attendees ?? []) as { user_id: string; status: string }[];
+        const mine = attendees.find((a) => a.user_id === user.id)?.status ?? null;
         return {
           id: e.id, title: e.title, description: e.description, kind: e.kind, starts_at: e.starts_at,
           ends_at: e.ends_at, location_url: e.location_url, team_id: e.team_id,
-          going: attendees.length, imGoing: attendees.some((a) => a.user_id === user.id),
+          location_kind: e.location_kind as HubEvent['location_kind'], address: e.address,
+          going: attendees.filter((a) => a.status === 'going').length, imGoing: mine === 'going', myStatus: mine,
         };
       }));
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.rpc('can_host_events', { _user_id: user.id }).then(({ data }) => setCanHost(Boolean(data)));
   }, [user]);
 
   const loadRecordings = useCallback(async () => {
@@ -282,7 +290,7 @@ const Hub = () => {
 
               <HubChat userId={user.id} online={online} />
 
-              <UpcomingEvents userId={user.id} events={events} isAdmin={isAdmin} ledGroups={ledGroups} onChanged={loadEvents} />
+              <UpcomingEvents userId={user.id} events={events} canCreate={canHost || ledGroups.length > 0} onChanged={loadEvents} />
 
               <Recordings recordings={recordings} isAdmin={isAdmin} since={lastVisit ?? null} onChanged={loadRecordings} />
             </div>

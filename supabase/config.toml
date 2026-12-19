@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.member-account]
 verify_jwt = false
+
+[functions.hub-mail]
+verify_jwt = false

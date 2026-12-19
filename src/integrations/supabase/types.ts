@@ -192,16 +192,22 @@ export type Database = {
         Row: {
           created_at: string
           event_id: string
+          status: string
+          updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
           event_id: string
+          status?: string
+          updated_at?: string
           user_id?: string
         }
         Update: {
           created_at?: string
           event_id?: string
+          status?: string
+          updated_at?: string
           user_id?: string
         }
         Relationships: [
@@ -217,6 +223,14 @@ export type Database = {
       community_events: {
         Row: {
           created_at: string
+          address: string | null
+          capacity: number | null
+          guests_per_member: number
+          location_kind: string
+          remind_1d: boolean
+          remind_2h: boolean
+          series_id: string | null
+          updated_at: string
           created_by: string | null
           description: string | null
           ends_at: string | null
@@ -229,6 +243,14 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          address?: string | null
+          capacity?: number | null
+          guests_per_member?: number
+          location_kind?: string
+          remind_1d?: boolean
+          remind_2h?: boolean
+          series_id?: string | null
+          updated_at?: string
           created_by?: string | null
           description?: string | null
           ends_at?: string | null
@@ -241,6 +263,14 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          address?: string | null
+          capacity?: number | null
+          guests_per_member?: number
+          location_kind?: string
+          remind_1d?: boolean
+          remind_2h?: boolean
+          series_id?: string | null
+          updated_at?: string
           created_by?: string | null
           description?: string | null
           ends_at?: string | null
@@ -250,6 +280,181 @@ export type Database = {
           starts_at?: string
           team_id?: string | null
           title?: string
+        }
+        Relationships: []
+      }
+      event_comments: {
+        Row: {
+          body: string
+          created_at: string
+          event_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          event_id: string
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_comments_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "community_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_guests: {
+        Row: {
+          created_at: string
+          email: string
+          event_id: string
+          id: string
+          invited_by: string
+          name: string
+          note: string | null
+          responded_at: string | null
+          status: string
+          token_hash: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          event_id: string
+          id?: string
+          invited_by: string
+          name: string
+          note?: string | null
+          responded_at?: string | null
+          status?: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          event_id?: string
+          id?: string
+          invited_by?: string
+          name?: string
+          note?: string | null
+          responded_at?: string | null
+          status?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_guests_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "community_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_hosts: {
+        Row: {
+          granted_at: string
+          granted_by: string | null
+          user_id: string
+        }
+        Insert: {
+          granted_at?: string
+          granted_by?: string | null
+          user_id: string
+        }
+        Update: {
+          granted_at?: string
+          granted_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          kind: string
+          link: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          link?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          link?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      work_group_invitations: {
+        Row: {
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string
+          name: string
+          note: string | null
+          responded_at: string | null
+          status: string
+          team_id: string
+          token_hash: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by: string
+          name: string
+          note?: string | null
+          responded_at?: string | null
+          status?: string
+          team_id: string
+          token_hash?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          name?: string
+          note?: string | null
+          responded_at?: string | null
+          status?: string
+          team_id?: string
+          token_hash?: string | null
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -1101,6 +1306,14 @@ export type Database = {
       }
     }
     Functions: {
+      can_host_events: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
+      event_guest_seats: {
+        Args: { _event_id: string }
+        Returns: number
+      }
       create_work_group: {
         Args: { _description: string; _join_mode: string; _name: string; _skills: string[] }
         Returns: string
