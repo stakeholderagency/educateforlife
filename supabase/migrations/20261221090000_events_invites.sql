@@ -228,7 +228,7 @@ BEGIN
     WHERE k.wanted AND e.starts_at > now() AND e.starts_at <= now() + k.lead
   ), people AS (
     SELECT d.event_id, d.kind, 'u:' || a.user_id AS recipient, a.user_id, NULL::uuid AS guest_id,
-           coalesce(nullif(p.email, ''), u.email) AS email, coalesce(nullif(p.first_name, ''), p.full_name) AS name
+           u.email::text AS email, coalesce(nullif(p.first_name, ''), p.full_name) AS name
     FROM due d
     JOIN community_event_attendees a ON a.event_id = d.event_id AND a.status = 'going'
     JOIN auth.users u ON u.id = a.user_id
