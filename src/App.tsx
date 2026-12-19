@@ -15,6 +15,8 @@ import MemberProfile from "./pages/MemberProfile";
 import LegacyMemberProfile from "./pages/LegacyMemberProfile";
 import Memorandum from "./pages/Memorandum";
 import Programs from "./pages/Programs";
+import BuildersApply from "./pages/BuildersApply";
+import AdminApplications from "./pages/AdminApplications";
 import Timeline from "./pages/Timeline";
 import CodeOfConduct from "./pages/CodeOfConduct";
 import Townhall from "./pages/Townhall";
@@ -40,6 +42,8 @@ const App = () => (
             <Route path="/timeline" element={<Timeline />} />
             <Route path="/memorandum" element={<Memorandum />} />
             <Route path="/programs" element={<Programs />} />
+            <Route path="/builders/apply" element={<BuildersApply />} />
+            <Route path="/admin/applications" element={<AdminApplications />} />
             <Route path="/code-of-conduct" element={<CodeOfConduct />} />
             <Route path="/code-of-conduct/draft" element={<Navigate to="/code-of-conduct" replace />} />
             <Route path="/townhall" element={<Townhall />} />
