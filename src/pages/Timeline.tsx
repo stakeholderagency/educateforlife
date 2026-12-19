@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Calendar, Users, Globe, Rocket, Award, Heart, Lightbulb, Handshake } from 'lucide-react';
-import communityImg from '@/assets/community-moments.jpg';
+import communityVideo from '@/assets/community-moments.mp4';
+import communityPoster from '@/assets/community-moments.jpg';
 import sprint2019Img from '@/assets/timeline/2019-sprint.jpg';
 import sprint2020Img from '@/assets/timeline/2020-sprint.jpg';
 import events2021Img from '@/assets/timeline/2021-events.jpg';
@@ -126,10 +127,16 @@ const Timeline = () => {
             transition={{ delay: 0.3 }}
             className="mt-8 rounded-2xl overflow-hidden glow-border max-w-2xl mx-auto"
           >
-            <img
-              src={communityImg}
-              alt="Educatefor.Life community moments"
-              className="w-full h-auto object-cover"
+            <video
+              src={communityVideo}
+              poster={communityPoster}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="auto"
+              aria-label="Educatefor.Life community moments"
+              className="w-full aspect-video object-cover"
             />
           </motion.div>
         </div>
