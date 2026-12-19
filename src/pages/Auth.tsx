@@ -26,7 +26,7 @@ const Auth = () => {
   const { user, profile } = useAuth();
 
   useEffect(() => {
-    if (user && profile?.onboarding_completed) navigate('/dashboard');
+    if (user && profile?.onboarding_completed) navigate('/hub');
     else if (user && profile && !profile.onboarding_completed) navigate('/profile/setup');
   }, [user, profile, navigate]);
 
