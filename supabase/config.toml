@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.legacy-invite]
 verify_jwt = false
+
+[functions.brevo-webhook]
+verify_jwt = false
