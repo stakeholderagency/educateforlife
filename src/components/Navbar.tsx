@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Menu, X, LogOut, User, Users, ChevronDown } from "lucide-react";
+import { Menu, X, LogOut, User, Users, ChevronDown, Shield } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -35,7 +35,7 @@ const navLinks: NavLink[] = [
 
 const Navbar = () => {
   const [open, setOpen] = useState(false);
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, isAdmin, signOut } = useAuth();
 
   const visibleLinks = navLinks.filter((link) => !link.authOnly || user);
 
@@ -75,6 +75,14 @@ const Navbar = () => {
                 {link.label}
               </Link>
             )
+          )}
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className="flex items-center gap-1.5 text-sm font-medium text-warm hover:text-foreground transition-colors duration-200"
+            >
+              <Shield className="w-4 h-4" /> Admin
+            </Link>
           )}
           {user ? (
             <DropdownMenu>
@@ -148,6 +156,15 @@ const Navbar = () => {
                   ))}
                 </div>
               ))}
+              {isAdmin && (
+                <Link
+                  to="/admin"
+                  className="flex items-center gap-2 text-base font-medium text-warm hover:text-foreground transition-colors"
+                  onClick={() => setOpen(false)}
+                >
+                  <Shield className="w-4 h-4" /> Admin
+                </Link>
+              )}
               {user ? (
                 <>
                   <Link to={`/members/${user.id}`} className="text-base font-medium text-muted-foreground hover:text-foreground" onClick={() => setOpen(false)}>
