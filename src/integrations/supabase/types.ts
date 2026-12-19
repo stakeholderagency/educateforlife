@@ -188,6 +188,101 @@ export type Database = {
         }
         Relationships: []
       }
+      community_event_attendees: {
+        Row: {
+          created_at: string
+          event_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_event_attendees_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "community_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_events: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          ends_at: string | null
+          id: string
+          kind: string
+          location_url: string | null
+          starts_at: string
+          team_id: string | null
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          kind?: string
+          location_url?: string | null
+          starts_at: string
+          team_id?: string | null
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_at?: string | null
+          id?: string
+          kind?: string
+          location_url?: string | null
+          starts_at?: string
+          team_id?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
+      community_recordings: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          duration_label: string | null
+          id: string
+          recorded_on: string
+          title: string
+          video_url: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          duration_label?: string | null
+          id?: string
+          recorded_on?: string
+          title: string
+          video_url: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          duration_label?: string | null
+          id?: string
+          recorded_on?: string
+          title?: string
+          video_url?: string
+        }
+        Relationships: []
+      }
       community_team_members: {
         Row: {
           created_at: string
@@ -224,8 +319,10 @@ export type Database = {
           created_by: string | null
           description: string | null
           id: string
+          join_mode: string
           kind: string
           name: string
+          skills: string[]
         }
         Insert: {
           archived_at?: string | null
@@ -233,8 +330,10 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           id?: string
+          join_mode?: string
           kind?: string
           name: string
+          skills?: string[]
         }
         Update: {
           archived_at?: string | null
@@ -242,8 +341,10 @@ export type Database = {
           created_by?: string | null
           description?: string | null
           id?: string
+          join_mode?: string
           kind?: string
           name?: string
+          skills?: string[]
         }
         Relationships: []
       }
@@ -294,6 +395,21 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      hub_visits: {
+        Row: {
+          last_visit_at: string
+          user_id: string
+        }
+        Insert: {
+          last_visit_at?: string
+          user_id: string
+        }
+        Update: {
+          last_visit_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       legacy_members: {
         Row: {
@@ -767,6 +883,24 @@ export type Database = {
         }
         Relationships: []
       }
+      work_group_join_requests: {
+        Row: {
+          created_at: string
+          team_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          team_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          team_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       video_room_hosts: {
         Row: {
           host_room_url: string
@@ -967,6 +1101,14 @@ export type Database = {
       }
     }
     Functions: {
+      create_work_group: {
+        Args: { _description: string; _join_mode: string; _name: string; _skills: string[] }
+        Returns: string
+      }
+      decide_work_group_request: {
+        Args: { _approve: boolean; _team_id: string; _user_id: string }
+        Returns: undefined
+      }
       get_public_member_stats: { Args: never; Returns: Json }
       has_role: {
         Args: {
@@ -975,10 +1117,33 @@ export type Database = {
         }
         Returns: boolean
       }
+      hub_since: { Args: { _since: string }; Returns: Json }
       is_community_team_member: {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
       }
+      is_work_group_lead: {
+        Args: { _team_id: string; _user_id: string }
+        Returns: boolean
+      }
+      join_work_group: { Args: { _team_id: string }; Returns: string }
+      leave_work_group: { Args: { _team_id: string }; Returns: undefined }
+      list_work_groups: {
+        Args: never
+        Returns: {
+          created_at: string
+          description: string | null
+          id: string
+          join_mode: string
+          member_count: number
+          my_request: boolean
+          my_role: string | null
+          name: string
+          pending_requests: number
+          skills: string[]
+        }[]
+      }
+      mark_hub_visit: { Args: never; Returns: undefined }
       purge_old_chat_messages: { Args: never; Returns: undefined }
       review_builder_application: {
         Args: {
@@ -988,6 +1153,10 @@ export type Database = {
           _status: Database["public"]["Enums"]["builder_application_status"]
         }
         Returns: Database["public"]["Tables"]["builder_applications"]["Row"]
+      }
+      work_group_requests: {
+        Args: { _team_id: string }
+        Returns: { avatar_url: string | null; created_at: string; name: string; user_id: string }[]
       }
     }
     Enums: {

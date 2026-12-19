@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Video } from 'lucide-react';
@@ -6,10 +6,23 @@ import { useAuth } from '@/contexts/AuthContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import VideoRoom from '@/components/video/VideoRoom';
+import { useChatPresence } from '@/hooks/useChatPresence';
+import { shortName } from '@/lib/hub';
+
+const TOWNHALL = { room: 'townhall' } as const;
 
 const Townhall = () => {
-  const { user, loading } = useAuth();
+  const { user, profile, loading } = useAuth();
   const navigate = useNavigate();
+  const [inCall, setInCall] = useState(false);
+
+  // While the member is in the call, the Hub shows them as in the Townhall.
+  const me = useMemo(() => (user ? {
+    userId: user.id,
+    name: shortName(profile?.first_name, profile?.last_name, profile?.display_name || profile?.full_name),
+    avatarUrl: profile?.avatar_url ?? null,
+  } : null), [user, profile]);
+  useChatPresence(me, inCall ? 'townhall' : null);
 
   // The Townhall is for signed-in members only.
   useEffect(() => {
@@ -33,7 +46,7 @@ const Townhall = () => {
           </p>
         </motion.div>
 
-        {user && <VideoRoom target={{ room: 'townhall' }} joinLabel="Join the Townhall" />}
+        {user && <VideoRoom target={TOWNHALL} joinLabel="Join the Townhall" onLiveChange={setInCall} />}
       </div>
       <Footer />
     </div>

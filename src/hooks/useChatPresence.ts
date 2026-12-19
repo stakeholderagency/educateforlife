@@ -32,7 +32,9 @@ export const useChatPresence = (
     const sync = () => {
       const state = channel.presenceState<PresentMember>();
       const members = Object.values(state)
-        .map((entries) => entries[0])
+        // One member can have several tabs open: show the one that is in a
+        // room (the Townhall first), so the Hub's counts stay right.
+        .map((entries) => entries.find((e) => e.room === 'townhall') ?? entries.find((e) => e.room) ?? entries[0])
         .filter(Boolean)
         .sort((a, b) => a.name.localeCompare(b.name));
       setOnline(members);

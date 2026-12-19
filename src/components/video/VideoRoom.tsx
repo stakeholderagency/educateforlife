@@ -40,12 +40,19 @@ const nameInRoom = (p: { first_name?: string | null; last_name?: string | null; 
  * microphone on arrival. The room link comes from the `video-room` function,
  * which checks who may enter; it never reaches the address bar.
  */
-const VideoRoom = ({ target, joinLabel = 'Join the call' }: { target: RoomTarget; joinLabel?: string }) => {
+const VideoRoom = ({ target, joinLabel = 'Join the call', onLiveChange }: {
+  target: RoomTarget;
+  joinLabel?: string;
+  /** Told when the member enters or leaves the call (the Townhall shows who is in). */
+  onLiveChange?: (live: boolean) => void;
+}) => {
   const { profile } = useAuth();
   const [state, setState] = useState<'idle' | 'loading' | 'live'>('idle');
   const [roomUrl, setRoomUrl] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const targetKey = JSON.stringify(target);
+
+  useEffect(() => { onLiveChange?.(state === 'live'); }, [state, onLiveChange]);
 
   // Leaving one room for another (or the page) ends the call.
   useEffect(() => () => { setState('idle'); setRoomUrl(null); }, [targetKey]);

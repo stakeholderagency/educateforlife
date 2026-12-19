@@ -2,7 +2,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Users, BookOpen, Calendar, ArrowRight, Video, Compass, Hammer, ClipboardList } from 'lucide-react';
+import { Users, BookOpen, Calendar, ArrowRight, Video, Compass, Hammer, ClipboardList, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import Navbar from '@/components/Navbar';
@@ -20,6 +20,18 @@ const Dashboard = () => {
 
   const [applicationStatus, setApplicationStatus] = useState<ApplicationStatus | null>(null);
   const [openApplications, setOpenApplications] = useState<number | null>(null);
+  const [upcoming, setUpcoming] = useState<{ id: string; title: string; starts_at: string }[] | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from('community_events')
+      .select('id, title, starts_at')
+      .gte('starts_at', new Date().toISOString())
+      .order('starts_at')
+      .limit(3)
+      .then(({ data }) => setUpcoming(data ?? []));
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -81,8 +93,22 @@ const Dashboard = () => {
             </p>
           </div>
 
+          {/* The Hub: where members go for everything happening right now */}
+          <Link
+            to="/hub"
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-primary/45 bg-primary/10 px-5 py-4 mb-6 hover:border-primary transition-colors"
+          >
+            <span className="h-2.5 w-2.5 rounded-full bg-primary animate-pulse motion-reduce:animate-none" />
+            <span className="flex-[1_1_280px] text-foreground">
+              <b>Happening now:</b> the Townhall, live chat, upcoming activities and work groups, all in the Hub.
+            </span>
+            <span className="inline-flex items-center gap-1 font-semibold text-primary">
+              Go to the Hub <ArrowRight className="w-4 h-4" />
+            </span>
+          </Link>
+
           {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
             <Link to="/members/directory" className="group">
               <div className="bg-card border border-border rounded-xl p-6 hover:border-primary/40 transition-colors h-full">
                 <Users className="w-8 h-8 text-primary mb-4" />
@@ -94,21 +120,6 @@ const Dashboard = () => {
                 </p>
                 <span className="inline-flex items-center gap-1 text-sm text-primary mt-4">
                   Explore <ArrowRight className="w-4 h-4" />
-                </span>
-              </div>
-            </Link>
-
-            <Link to="/timeline" className="group">
-              <div className="bg-card border border-border rounded-xl p-6 hover:border-primary/40 transition-colors h-full">
-                <Calendar className="w-8 h-8 text-primary mb-4" />
-                <h3 className="font-display text-lg font-semibold text-foreground group-hover:text-primary transition-colors">
-                  Timeline
-                </h3>
-                <p className="text-sm text-muted-foreground mt-2">
-                  See what's happening in the community and upcoming events.
-                </p>
-                <span className="inline-flex items-center gap-1 text-sm text-primary mt-4">
-                  View <ArrowRight className="w-4 h-4" />
                 </span>
               </div>
             </Link>
@@ -143,6 +154,51 @@ const Dashboard = () => {
               </div>
             </Link>
           </div>
+
+          {/* Timeline: looking back (history) and looking ahead (upcoming activities) */}
+          <section aria-label="Timeline" className="flex flex-wrap bg-card border border-border rounded-xl overflow-hidden mb-12">
+            <div className="flex-[1_1_320px] p-6 border-b md:border-b-0 md:border-r border-border">
+              <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1.5">Timeline · looking back</p>
+              <h2 className="font-display text-lg font-semibold text-foreground flex items-center gap-2">
+                <History className="w-5 h-5 text-primary" /> Our history
+              </h2>
+              <p className="text-sm text-muted-foreground mt-2">
+                How the community grew, from the first conversations in 2018 to the sprints, festivals and tribe of today.
+              </p>
+              <Link to="/timeline" className="inline-flex items-center gap-1 text-sm text-primary mt-4 hover:underline">
+                View the history timeline <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="flex-[1_1_380px] p-6">
+              <p className="text-xs uppercase tracking-widest text-primary mb-1.5">Timeline · looking ahead</p>
+              <h2 className="font-display text-lg font-semibold text-foreground flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-primary" /> Coming up
+              </h2>
+              {upcoming === null ? (
+                <div className="h-16 mt-3 bg-muted rounded animate-pulse" />
+              ) : upcoming.length ? (
+                <ul className="mt-3 space-y-2">
+                  {upcoming.map((e) => (
+                    <li key={e.id} className="flex gap-3 text-sm">
+                      <span className="w-28 shrink-0 font-semibold text-primary">
+                        {new Date(e.starts_at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
+                      </span>
+                      <span className="text-foreground">
+                        {e.title} · {new Date(e.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground mt-2">
+                  Nothing is planned yet. The Townhall is always open for a chat.
+                </p>
+              )}
+              <Link to="/hub#coming-up" className="inline-flex items-center gap-1 text-sm text-primary mt-4 hover:underline">
+                See all upcoming activities in the Hub <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </section>
 
           {/* Membership */}
           <div className="bg-card border border-border rounded-xl p-6 mb-6">
