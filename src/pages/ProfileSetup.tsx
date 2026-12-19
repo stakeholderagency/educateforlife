@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { isSafeUrl } from '@/lib/url-utils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -41,6 +41,10 @@ const ProfileSetup = () => {
   const { user, profile, loading: authLoading, refreshProfile } = useAuth();
   // Members who finished onboarding come here from "Edit"; the same form edits their profile.
   const isEditing = !!profile?.onboarding_completed;
+  // Arriving from a Legacy invite: the account is already active with the legacy data.
+  const [searchParams] = useSearchParams();
+  const legacyWelcome = searchParams.get('welcome') === 'legacy' && isEditing;
+  const [email, setEmail] = useState('');
   const [prefilled, setPrefilled] = useState(false);
   const [workId, setWorkId] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -144,6 +148,7 @@ const ProfileSetup = () => {
     setLinkedinUrl(p.linkedin_url || '');
     setWebsiteUrl(p.website_url || '');
     setAvatarUrl(p.avatar_url || null);
+    setEmail(user.email || '');
     setPrefilled(true);
     (async () => {
       const [workRes, interestsRes] = await Promise.all([
@@ -245,6 +250,14 @@ const ProfileSetup = () => {
       return;
     }
 
+    const newEmail = email.trim().toLowerCase();
+    const emailChanged = isEditing && !!newEmail && newEmail !== (user.email || '').toLowerCase();
+    if (emailChanged && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      toast({ title: 'Invalid email', description: 'Please enter a valid email address.', variant: 'destructive' });
+      setSaving(false);
+      return;
+    }
+
     const { error: profileError } = await supabase
       .from('profiles')
       .update({
@@ -316,6 +329,15 @@ const ProfileSetup = () => {
       await supabase.from('legacy_members').delete().eq('id', legacyId);
     }
 
+    if (emailChanged) {
+      const { error } = await supabase.auth.updateUser(
+        { email: newEmail },
+        { emailRedirectTo: `${window.location.origin}/dashboard` },
+      );
+      if (error) failed.push('new email address');
+      else toast({ title: 'Confirm your new email', description: `We sent a confirmation link to ${newEmail}. Your email changes once you click it.` });
+    }
+
     await refreshProfile();
     setSaving(false);
     if (failed.length > 0) {
@@ -324,6 +346,11 @@ const ProfileSetup = () => {
         description: `Your ${failed.join(' and ')} could not be saved. Please try again.`,
         variant: 'destructive',
       });
+      return;
+    }
+    if (legacyWelcome) {
+      toast({ title: 'Welcome back!', description: 'Your Legacy account is active and your profile is updated.' });
+      navigate('/dashboard');
       return;
     }
     if (isEditing) {
@@ -342,13 +369,32 @@ const ProfileSetup = () => {
           <a href="/" className="font-display font-bold text-2xl tracking-tight inline-block mb-2">
             <img src="/logo.png" alt="Educatefor.Life" className="w-16 h-16 mx-auto" />
           </a>
-          <h1 className="font-display text-2xl font-bold text-foreground mt-4">{isEditing ? 'Edit Your Profile' : 'Set Up Your Profile'}</h1>
+          <h1 className="font-display text-2xl font-bold text-foreground mt-4">
+            {legacyWelcome ? 'Welcome back! Review your profile' : isEditing ? 'Edit Your Profile' : 'Set Up Your Profile'}
+          </h1>
           <p className="text-muted-foreground mt-1">
-            {isEditing
+            {legacyWelcome
+              ? 'Your Legacy account is active. Update anything below, such as your email, photo and bio, and save. Or keep the details we already have on file.'
+              : isEditing
               ? 'Change anything below, then save. You can save from any step.'
               : 'Tell us about yourself so we can match you with the right people.'}
           </p>
         </div>
+
+        {legacyWelcome && (
+          <div className="flex justify-center mb-6">
+            <Button
+              variant="outline"
+              onClick={() => {
+                toast({ title: 'Welcome back!', description: 'Your Legacy account is active with your existing details.' });
+                navigate('/dashboard');
+              }}
+              disabled={saving}
+            >
+              Keep my existing details
+            </Button>
+          </div>
+        )}
 
         {/* Progress */}
         <div className="flex items-center justify-center gap-2 mb-8">
@@ -428,6 +474,15 @@ const ProfileSetup = () => {
                       <Input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Your last name" />
                     </div>
                   </div>
+                  {isEditing && (
+                    <div className="space-y-2">
+                      <Label>Email address</Label>
+                      <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+                      {email.trim().toLowerCase() !== (user?.email || '').toLowerCase() && (
+                        <p className="text-xs text-muted-foreground">We will send a confirmation link to the new address when you save.</p>
+                      )}
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <Label>Display Name</Label>
                     <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="How you'd like to be known" />
