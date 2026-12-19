@@ -7,9 +7,10 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { motion } from 'framer-motion';
-import { Search, MapPin, Rocket, GraduationCap, Heart, Briefcase, Users } from 'lucide-react';
+import { Search, MapPin, Rocket, GraduationCap, Heart, Briefcase, Users, Mail } from 'lucide-react';
 import type { Enums } from '@/integrations/supabase/types';
 import Navbar from '@/components/Navbar';
+import LegacyInviteDialog from '@/components/LegacyInviteDialog';
 
 type MemberType = Enums<'member_type'>;
 
@@ -53,6 +54,27 @@ const Members = () => {
   const [countryFilter, setCountryFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  // Admin only: latest open Legacy activation invite per legacy member.
+  const [invitedAt, setInvitedAt] = useState<Record<string, string>>({});
+  const [inviteFor, setInviteFor] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAdmin) { setInvitedAt({}); return; }
+    supabase
+      .from('legacy_invitations' as any)
+      .select('legacy_member_id, sent_at')
+      .is('accepted_at', null)
+      .is('revoked_at', null)
+      .then(({ data }) => {
+        const map: Record<string, string> = {};
+        ((data || []) as any[]).forEach((r) => {
+          if (r.legacy_member_id && (!map[r.legacy_member_id] || r.sent_at > map[r.legacy_member_id])) {
+            map[r.legacy_member_id] = r.sent_at;
+          }
+        });
+        setInvitedAt(map);
+      });
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!user) { setIsAdmin(false); return; }
@@ -272,6 +294,18 @@ const Members = () => {
                     ) : (
                       cardContent
                     )}
+                    {isAdmin && p.is_legacy && (
+                      <button
+                        type="button"
+                        onClick={() => setInviteFor(p.id)}
+                        className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-primary hover:underline px-1"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        {invitedAt[p.id]
+                          ? `Invited ${new Date(invitedAt[p.id]).toLocaleDateString()} · Resend invite`
+                          : 'Invite to activate Legacy account'}
+                      </button>
+                    )}
                   </motion.div>
                 );
               })}
@@ -279,6 +313,14 @@ const Members = () => {
           )}
         </motion.div>
       </div>
+      {isAdmin && (
+        <LegacyInviteDialog
+          legacyId={inviteFor}
+          open={!!inviteFor}
+          onOpenChange={(o) => { if (!o) setInviteFor(null); }}
+          onSent={(id, sentAt) => setInvitedAt((m) => ({ ...m, [id]: sentAt }))}
+        />
+      )}
     </div>
   );
 };
