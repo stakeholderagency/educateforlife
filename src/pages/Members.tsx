@@ -57,6 +57,8 @@ const Members = () => {
   // Admin only: latest open Legacy activation invite per legacy member.
   const [invitedAt, setInvitedAt] = useState<Record<string, string>>({});
   const [inviteFor, setInviteFor] = useState<string | null>(null);
+  // Admin only: email status synced from Brevo (unsubscribes, bounces), per legacy member.
+  const [emailBlock, setEmailBlock] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!isAdmin) { setInvitedAt({}); return; }
@@ -73,6 +75,18 @@ const Members = () => {
           }
         });
         setInvitedAt(map);
+      });
+    supabase
+      .from('email_contacts' as any)
+      .select('legacy_member_id, unsubscribed_at, spam_reported_at, hard_bounced_at')
+      .not('legacy_member_id', 'is', null)
+      .then(({ data }) => {
+        const map: Record<string, string> = {};
+        ((data || []) as any[]).forEach((r) => {
+          if (r.unsubscribed_at || r.spam_reported_at) map[r.legacy_member_id] = 'Unsubscribed from emails';
+          else if (r.hard_bounced_at) map[r.legacy_member_id] = 'Email address bounced';
+        });
+        setEmailBlock(map);
       });
   }, [isAdmin]);
 
@@ -294,7 +308,17 @@ const Members = () => {
                     ) : (
                       cardContent
                     )}
-                    {isAdmin && p.is_legacy && (
+                    {isAdmin && p.is_legacy && emailBlock[p.id] && (
+                      <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground px-1">
+                        <Mail className="w-3.5 h-3.5" /> {emailBlock[p.id]}
+                        {emailBlock[p.id].startsWith('Email') && (
+                          <button type="button" onClick={() => setInviteFor(p.id)} className="text-primary hover:underline ml-1">
+                            Try again
+                          </button>
+                        )}
+                      </p>
+                    )}
+                    {isAdmin && p.is_legacy && !emailBlock[p.id] && (
                       <button
                         type="button"
                         onClick={() => setInviteFor(p.id)}

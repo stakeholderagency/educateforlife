@@ -10,8 +10,17 @@
 //        200 { email, token_hash }  -> client: auth.verifyOtp({ token_hash, type: "magiclink" })
 //   4xx  { error, code }
 //
-// Secrets: BREVO_API_KEY (required), BREVO_SENDER_EMAIL, BREVO_SENDER_NAME, SITE_URL.
+// Secrets: BREVO_API_KEY (required), BREVO_SENDER_EMAIL, BREVO_SENDER_NAME, SITE_URL,
+//          BREVO_LEGACY_LIST_NAME (default "Legacy invited").
 // Tokens are 32 random bytes; only their SHA-256 hash is stored. Nothing secret is logged.
+//
+// Sync to Brevo (Supabase public.email_contacts stays the record; Brevo is a copy):
+//   on send      -> contact upserted into the "Legacy invited" list with FIRSTNAME, LASTNAME,
+//                   LEGACY_STATUS=invited, LEGACY_INVITED_AT, ACTIVATION_LINK
+//   on activate  -> LEGACY_STATUS=activated, LEGACY_ACTIVATED_AT, ACTIVATION_LINK cleared
+// The first send also makes sure the attributes, the list and the webhooks that feed
+// brevo-webhook exist. A Brevo sync failure never blocks an invite or an activation;
+// it is noted in email_contacts.brevo_sync_error.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -33,6 +42,97 @@ const b64url = (bytes: Uint8Array) =>
 async function sha256(text: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---- Brevo contacts sync ------------------------------------------------------
+const BREVO = "https://api.brevo.com/v3";
+const ATTRIBUTES = ["LEGACY_STATUS", "LEGACY_INVITED_AT", "LEGACY_ACTIVATED_AT", "ACTIVATION_LINK"];
+const TX_EVENTS = ["delivered", "hardBounce", "softBounce", "blocked", "spam", "invalid", "click", "opened", "unsubscribed"];
+const MKT_EVENTS = ["spam", "hardBounce", "unsubscribed"];
+
+async function brevo(path: string, init: RequestInit = {}): Promise<Response> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 10_000);
+  try {
+    return await fetch(`${BREVO}${path}`, {
+      ...init,
+      headers: { "api-key": Deno.env.get("BREVO_API_KEY") ?? "", "Content-Type": "application/json", Accept: "application/json" },
+      signal: ctl.signal,
+    });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// Secret path token for the webhook, derived from the service key so no extra secret is needed.
+async function webhookToken() {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("brevo-webhook"));
+  return b64url(new Uint8Array(sig));
+}
+
+let listIdCache: number | null = null;
+
+// Idempotent: attributes, folder + list, and the two webhooks. Returns the list id.
+async function ensureBrevoSetup(): Promise<number> {
+  if (listIdCache) return listIdCache;
+  for (const name of ATTRIBUTES) {
+    // 400 "already exists" is fine.
+    await brevo(`/contacts/attributes/normal/${name}`, { method: "POST", body: JSON.stringify({ type: "text" }) });
+  }
+
+  const listName = Deno.env.get("BREVO_LEGACY_LIST_NAME") ?? "Legacy invited";
+  const lists = await brevo("/contacts/lists?limit=50&offset=0").then((r) => r.ok ? r.json() : { lists: [] });
+  let listId: number | undefined = (lists.lists ?? []).find((l: { name: string }) => l.name === listName)?.id;
+  if (!listId) {
+    const folders = await brevo("/contacts/folders?limit=50&offset=0").then((r) => r.ok ? r.json() : { folders: [] });
+    let folderId: number | undefined = (folders.folders ?? []).find((f: { name: string }) => f.name === "educatefor.life")?.id;
+    if (!folderId) {
+      const f = await brevo("/contacts/folders", { method: "POST", body: JSON.stringify({ name: "educatefor.life" }) });
+      if (!f.ok) throw new Error(`brevo folder ${f.status}`);
+      folderId = (await f.json()).id;
+    }
+    const l = await brevo("/contacts/lists", { method: "POST", body: JSON.stringify({ name: listName, folderId }) });
+    if (!l.ok) throw new Error(`brevo list ${l.status}`);
+    listId = (await l.json()).id;
+  }
+
+  const hook = `${Deno.env.get("SUPABASE_URL")}/functions/v1/brevo-webhook?token=${await webhookToken()}`;
+  for (const [type, events] of [["transactional", TX_EVENTS], ["marketing", MKT_EVENTS]] as const) {
+    const existing = await brevo(`/webhooks?type=${type}`).then((r) => r.ok ? r.json() : { webhooks: [] });
+    if (!(existing.webhooks ?? []).some((w: { url: string }) => w.url === hook)) {
+      await brevo("/webhooks", {
+        method: "POST",
+        body: JSON.stringify({ url: hook, type, events, description: `educatefor.life ${type} events -> Supabase` }),
+      });
+    }
+  }
+
+  listIdCache = listId!;
+  return listIdCache;
+}
+
+// deno-lint-ignore no-explicit-any
+async function syncContact(db: any, email: string, attributes: Record<string, string>, addToList: boolean) {
+  const now = new Date().toISOString();
+  try {
+    const listId = await ensureBrevoSetup();
+    const res = await brevo("/contacts", {
+      method: "POST",
+      body: JSON.stringify({ email, attributes, updateEnabled: true, ...(addToList ? { listIds: [listId] } : {}) }),
+    });
+    if (!res.ok) throw new Error(`brevo contact ${res.status}`);
+    let contactId: number | null = null;
+    if (res.status === 201) { try { contactId = (await res.json())?.id ?? null; } catch { /* ignore */ } }
+    await db.from("email_contacts").update({
+      brevo_synced_at: now, brevo_sync_error: null, ...(contactId ? { brevo_contact_id: contactId } : {}),
+    }).eq("email", email);
+  } catch (e) {
+    await db.from("email_contacts").update({ brevo_sync_error: String((e as Error).message ?? e).slice(0, 200) }).eq("email", email);
+  }
 }
 
 const escapeHtml = (s: string) =>
@@ -96,6 +196,13 @@ Deno.serve(async (req) => {
     if (!l) return fail(404, "not_found", "Legacy member not found (maybe already activated)");
     if (!l.email) return fail(400, "no_email", "This legacy member has no email address");
     const name = l.display_name || [l.first_name, l.last_name].filter(Boolean).join(" ") || null;
+    const email = String(l.email).trim().toLowerCase();
+
+    const { data: status } = await db.from("email_contacts")
+      .select("unsubscribed_at, hard_bounced_at, spam_reported_at").eq("email", email).maybeSingle();
+    if (status?.unsubscribed_at || status?.spam_reported_at) {
+      return fail(409, "unsubscribed", "This member has unsubscribed from our emails, so no invite was sent");
+    }
 
     const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
     const site = (Deno.env.get("SITE_URL") ?? "https://www.educatefor.life").replace(/\/$/, "");
@@ -147,6 +254,18 @@ Deno.serve(async (req) => {
     await db.from("legacy_invitations").update({ revoked_at: new Date().toISOString() })
       .eq("legacy_member_id", l.id).neq("id", inv.id).is("accepted_at", null).is("revoked_at", null);
 
+    await db.from("email_contacts").upsert({
+      email, legacy_member_id: l.id, legacy_status: "invited", invited_at: inv.sent_at,
+      last_event: "sent", last_event_at: inv.sent_at,
+    }, { onConflict: "email" });
+    await syncContact(db, email, {
+      ...(l.first_name ? { FIRSTNAME: l.first_name } : {}),
+      ...(l.last_name ? { LASTNAME: l.last_name } : {}),
+      LEGACY_STATUS: "invited",
+      LEGACY_INVITED_AT: inv.sent_at,
+      ACTIVATION_LINK: link,
+    }, true);
+
     return json(200, { ok: true, invitation_id: inv.id, sent_at: inv.sent_at });
   }
 
@@ -194,6 +313,13 @@ Deno.serve(async (req) => {
     if (/already_activated/.test(actErr.message)) return json(200, { status: "activated", first_name: firstName });
     return fail(500, "db_error", "Could not activate the account");
   }
+
+  const email = String(inv.email).trim().toLowerCase();
+  const activatedAt = new Date().toISOString();
+  await db.from("email_contacts").upsert({
+    email, user_id: link.user.id, legacy_status: "activated", activated_at: activatedAt,
+  }, { onConflict: "email" });
+  await syncContact(db, email, { LEGACY_STATUS: "activated", LEGACY_ACTIVATED_AT: activatedAt, ACTIVATION_LINK: "" }, false);
 
   return json(200, { status: "activated_now", email: inv.email, token_hash: link.properties.hashed_token });
 });
