@@ -30,6 +30,10 @@ interface UnifiedMember {
   user_id: string | null;
   join_date: string | null;
   is_legacy: boolean;
+  /** Signed up and onboarded on the platform (includes activated Legacy members). */
+  is_active: boolean;
+  /** Activated Legacy account (lifelong Legacy privileges). */
+  is_legacy_member: boolean;
 }
 
 const typeIcons: Record<MemberType, typeof Rocket> = {
@@ -117,7 +121,8 @@ const Members = () => {
 
       const profilesData = (profilesRes.data || []) as any[];
 
-      const profileMembers: UnifiedMember[] = profilesData.map((p: any) => ({
+      // Removed members are hidden by the view, except for admins and the member themselves.
+      const profileMembers: UnifiedMember[] = profilesData.filter((p: any) => !p.directory_removed_at).map((p: any) => ({
         id: p.id,
         display_name: p.display_name,
         full_name: p.full_name,
@@ -133,6 +138,8 @@ const Members = () => {
         user_id: p.user_id,
         join_date: p.join_date,
         is_legacy: false,
+        is_active: true,
+        is_legacy_member: !!p.is_legacy_member,
       }));
 
       const legacyMembers: UnifiedMember[] = (legacyRes.data || []).map((l: any) => ({
@@ -151,6 +158,8 @@ const Members = () => {
         user_id: null,
         join_date: l.join_date,
         is_legacy: true,
+        is_active: false,
+        is_legacy_member: false,
       }));
 
       setMembers([...profileMembers, ...legacyMembers]);
@@ -258,7 +267,19 @@ const Members = () => {
                             {name}
                           </h3>
                           {p.is_legacy && (
-                            <Badge variant="outline" className="text-[9px] shrink-0">Legacy</Badge>
+                            <Badge variant="outline" className="text-[9px] shrink-0 text-muted-foreground" title="Legacy member who has not activated their account yet">
+                              Legacy · not yet active
+                            </Badge>
+                          )}
+                          {p.is_legacy_member && (
+                            <Badge className="text-[9px] shrink-0 bg-warm/15 text-warm border-warm/30 hover:bg-warm/15" title="Activated Legacy account">
+                              Legacy
+                            </Badge>
+                          )}
+                          {p.is_active && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-500 shrink-0" title="Active on the platform">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Active
+                            </span>
                           )}
                         </div>
                         {(p.headline || p.bio) && !anonymise && (

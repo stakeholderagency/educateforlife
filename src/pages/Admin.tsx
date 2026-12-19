@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ClipboardList, Loader2, Shield } from 'lucide-react';
+import { ArrowRight, ClipboardList, Loader2, Shield, UserMinus } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,6 +11,7 @@ const Admin = () => {
   const { user, loading, isAdmin, profile } = useAuth();
   const navigate = useNavigate();
   const [openApplications, setOpenApplications] = useState<number | null>(null);
+  const [removedCount, setRemovedCount] = useState<number | null>(null);
 
   useEffect(() => {
     if (!loading && !user) navigate('/auth', { replace: true });
@@ -23,6 +24,10 @@ const Admin = () => {
       .select('id', { count: 'exact', head: true })
       .in('status', ['submitted', 'in_review'])
       .then(({ count }) => setOpenApplications(count ?? 0));
+    supabase
+      .from('removed_members' as any)
+      .select('id', { count: 'exact', head: true })
+      .then(({ count }) => setRemovedCount(count ?? 0));
   }, [isAdmin]);
 
   const shell = (children: React.ReactNode) => (
@@ -79,6 +84,24 @@ const Admin = () => {
             </p>
             <span className="inline-flex items-center gap-1 text-sm text-primary mt-4">
               Review <ArrowRight className="w-4 h-4" />
+            </span>
+          </div>
+        </Link>
+        <Link to="/admin/removed" className="group">
+          <div className="bg-card border border-border rounded-xl p-6 hover:border-primary/40 transition-colors h-full">
+            <UserMinus className="w-8 h-8 text-primary mb-4" />
+            <h2 className="font-display text-lg font-semibold text-foreground group-hover:text-primary transition-colors">
+              Removed members
+            </h2>
+            <p className="text-sm text-muted-foreground mt-2">
+              {removedCount === null
+                ? 'People who unsubscribed, declined their invitation or deleted their account.'
+                : removedCount === 1
+                  ? '1 person has left the directory.'
+                  : removedCount + ' people have left the directory.'}
+            </p>
+            <span className="inline-flex items-center gap-1 text-sm text-primary mt-4">
+              View list <ArrowRight className="w-4 h-4" />
             </span>
           </div>
         </Link>

@@ -7,6 +7,8 @@
 //   POST { action: "lookup", token }                                 public
 //        200 { status: valid | expired | revoked | activated | invalid, first_name? }
 //   POST { action: "activate", token }                               public
+//   POST { action: "decline", token }                                public
+//        200 { status: "declined" }  member leaves the directory (remove_member 'declined_invitation')
 //        200 { email, token_hash }  -> client: auth.verifyOtp({ token_hash, type: "magiclink" })
 //   4xx  { error, code }
 //
@@ -18,6 +20,8 @@
 //   on send      -> contact upserted into the "Legacy invited" list with FIRSTNAME, LASTNAME,
 //                   LEGACY_STATUS=invited, LEGACY_INVITED_AT, ACTIVATION_LINK
 //   on activate  -> LEGACY_STATUS=activated, LEGACY_ACTIVATED_AT, ACTIVATION_LINK cleared
+//   on decline   -> LEGACY_STATUS=declined, links cleared
+// Every invite email ends with a "Decline this invitation" link (also DECLINE_LINK in Brevo).
 // The first send also makes sure the attributes, the list and the webhooks that feed
 // brevo-webhook exist. A Brevo sync failure never blocks an invite or an activation;
 // it is noted in email_contacts.brevo_sync_error.
@@ -46,7 +50,7 @@ async function sha256(text: string) {
 
 // ---- Brevo contacts sync ------------------------------------------------------
 const BREVO = "https://api.brevo.com/v3";
-const ATTRIBUTES = ["LEGACY_STATUS", "LEGACY_INVITED_AT", "LEGACY_ACTIVATED_AT", "ACTIVATION_LINK"];
+const ATTRIBUTES = ["LEGACY_STATUS", "LEGACY_INVITED_AT", "LEGACY_ACTIVATED_AT", "ACTIVATION_LINK", "DECLINE_LINK"];
 const TX_EVENTS = ["delivered", "hardBounce", "softBounce", "blocked", "spam", "invalid", "click", "opened", "unsubscribed"];
 const MKT_EVENTS = ["spam", "hardBounce", "unsubscribed"];
 
@@ -139,7 +143,7 @@ const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // Plain text from the admin's editor -> simple, mail-client-safe HTML.
-function toHtml(body: string, link: string) {
+function toHtml(body: string, link: string, declineLink: string) {
   const button =
     `<a href="${escapeHtml(link)}" style="display:inline-block;background:#0f766e;color:#ffffff;` +
     `padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Activate my Legacy account</a>`;
@@ -155,6 +159,8 @@ function toHtml(body: string, link: string) {
     paragraphs.join("") +
     `<p style="margin:24px 0 0;font-size:12px;color:#6b7280">If the button does not work, copy this link into your browser:<br>` +
     `<a href="${escapeHtml(link)}" style="color:#6b7280">${escapeHtml(link)}</a></p>` +
+    `<p style="margin:16px 0 0;font-size:12px;color:#6b7280">Not interested? ` +
+    `<a href="${escapeHtml(declineLink)}" style="color:#6b7280">Decline this invitation</a> and we will remove you from our member directory.</p>` +
     `</div></body></html>`;
 }
 
@@ -207,6 +213,7 @@ Deno.serve(async (req) => {
     const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
     const site = (Deno.env.get("SITE_URL") ?? "https://www.educatefor.life").replace(/\/$/, "");
     const link = `${site}/legacy/activate?token=${token}`;
+    const declineLink = `${site}/legacy/decline?token=${token}`;
 
     const { data: inv, error: insErr } = await db.from("legacy_invitations").insert({
       legacy_member_id: l.id, email: l.email, member_name: name,
@@ -228,8 +235,8 @@ Deno.serve(async (req) => {
           },
           to: [{ email: l.email, ...(name ? { name } : {}) }],
           subject,
-          htmlContent: toHtml(body, link),
-          textContent: body.replaceAll(LINK_MARK, link),
+          htmlContent: toHtml(body, link, declineLink),
+          textContent: `${body.replaceAll(LINK_MARK, link)}\n\n--\nNot interested? Decline this invitation: ${declineLink}`,
           tags: ["legacy-invite"],
         }),
         signal: ctl.signal,
@@ -264,21 +271,23 @@ Deno.serve(async (req) => {
       LEGACY_STATUS: "invited",
       LEGACY_INVITED_AT: inv.sent_at,
       ACTIVATION_LINK: link,
+      DECLINE_LINK: declineLink,
     }, true);
 
     return json(200, { ok: true, invitation_id: inv.id, sent_at: inv.sent_at });
   }
 
   // ---- lookup / activate (public, by token) --------------------------------
-  if (action !== "lookup" && action !== "activate") return fail(400, "bad_request", "Unknown action");
+  if (action !== "lookup" && action !== "activate" && action !== "decline") return fail(400, "bad_request", "Unknown action");
   const token = String(input.token ?? "");
   if (!TOKEN.test(token)) return json(200, { status: "invalid" });
 
   const { data: inv } = await db.from("legacy_invitations")
-    .select("id, email, member_name, expires_at, revoked_at, accepted_at, legacy_member_id")
+    .select("id, email, member_name, expires_at, revoked_at, accepted_at, declined_at, legacy_member_id")
     .eq("token_hash", await sha256(token)).maybeSingle();
   if (!inv) return json(200, { status: "invalid" });
   const status = inv.accepted_at ? "activated"
+    : inv.declined_at ? "declined"
     : inv.revoked_at ? "revoked"
     : new Date(inv.expires_at) < new Date() ? "expired"
     : "valid";
@@ -289,6 +298,21 @@ Deno.serve(async (req) => {
     firstName = l?.first_name ?? null;
   }
   firstName = firstName ?? inv.member_name?.split(" ")[0] ?? null;
+
+  if (action === "decline") {
+    // A replaced or expired link can still be used to say no.
+    if (status === "activated" || status === "declined") return json(200, { status, first_name: firstName });
+    const email = String(inv.email).trim().toLowerCase();
+    const now = new Date().toISOString();
+    await db.from("legacy_invitations").update({ declined_at: now }).eq("id", inv.id);
+    const { error: remErr } = await db.rpc("remove_member", { _email: email, _reason: "declined_invitation" });
+    if (remErr) return fail(500, "db_error", "Could not record your answer");
+    await db.from("email_contacts").upsert({
+      email, legacy_status: "declined", last_event: "declined", last_event_at: now,
+    }, { onConflict: "email" });
+    await syncContact(db, email, { LEGACY_STATUS: "declined", ACTIVATION_LINK: "", DECLINE_LINK: "" }, false);
+    return json(200, { status: "declined", first_name: firstName });
+  }
 
   if (action === "lookup" || status !== "valid") return json(200, { status, first_name: firstName });
 
@@ -319,7 +343,7 @@ Deno.serve(async (req) => {
   await db.from("email_contacts").upsert({
     email, user_id: link.user.id, legacy_status: "activated", activated_at: activatedAt,
   }, { onConflict: "email" });
-  await syncContact(db, email, { LEGACY_STATUS: "activated", LEGACY_ACTIVATED_AT: activatedAt, ACTIVATION_LINK: "" }, false);
+  await syncContact(db, email, { LEGACY_STATUS: "activated", LEGACY_ACTIVATED_AT: activatedAt, ACTIVATION_LINK: "", DECLINE_LINK: "" }, false);
 
   return json(200, { status: "activated_now", email: inv.email, token_hash: link.properties.hashed_token });
 });
