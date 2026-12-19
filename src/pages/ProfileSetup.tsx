@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, X, Plus, Rocket, GraduationCap, Heart, Briefcase, Camera, Loader2 } from 'lucide-react';
 import type { Enums } from '@/integrations/supabase/types';
 import { useEffect } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type MemberType = Enums<'member_type'>;
 type WorkType = Enums<'work_type'>;
@@ -45,6 +46,26 @@ const ProfileSetup = () => {
   const [searchParams] = useSearchParams();
   const legacyWelcome = searchParams.get('welcome') === 'legacy' && isEditing;
   const [email, setEmail] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    const { data, error } = await supabase.functions.invoke('member-account', { body: { action: 'delete_account', confirm: true } });
+    if (error || !data?.deleted) {
+      let message = 'Your account could not be deleted. Please try again or contact us.';
+      try {
+        const detail = await (error as any)?.context?.json();
+        if (detail?.error) message = detail.error;
+      } catch { /* keep the generic message */ }
+      setDeleting(false);
+      toast({ title: 'Account not deleted', description: message, variant: 'destructive' });
+      return;
+    }
+    await supabase.auth.signOut();
+    toast({ title: 'Your account has been deleted', description: 'Thank you for having been part of the community.' });
+    navigate('/', { replace: true });
+  };
   const [prefilled, setPrefilled] = useState(false);
   const [workId, setWorkId] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -691,6 +712,37 @@ const ProfileSetup = () => {
             </div>
           </div>
         </div>
+
+        {isEditing && (
+          <div className="mt-10 border border-destructive/30 rounded-xl p-6">
+            <h2 className="font-display font-semibold text-foreground">Delete my account</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              This removes your profile from the member directory and deletes your account and profile data. It cannot be undone.
+            </p>
+            <Button variant="outline" className="mt-4 border-destructive/50 text-destructive hover:bg-destructive/10" onClick={() => setDeleteOpen(true)}>
+              Delete my account
+            </Button>
+          </div>
+        )}
+
+        <Dialog open={deleteOpen} onOpenChange={(o) => { if (!deleting) setDeleteOpen(o); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete your account?</DialogTitle>
+              <DialogDescription>
+                Your profile, connections and messages will be deleted and you will be removed from the member directory.
+                This cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setDeleteOpen(false)} disabled={deleting}>Keep my account</Button>
+              <Button variant="destructive" onClick={deleteAccount} disabled={deleting}>
+                {deleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Delete my account
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
