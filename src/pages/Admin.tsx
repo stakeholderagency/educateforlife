@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, ClipboardList, Loader2, Shield } from 'lucide-react';
+import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+
+/** Admin home: one card per admin tool. Shown in the navbar only to members with the admin role. */
+const Admin = () => {
+  const { user, loading, isAdmin, profile } = useAuth();
+  const navigate = useNavigate();
+  const [openApplications, setOpenApplications] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!loading && !user) navigate('/auth', { replace: true });
+  }, [loading, user, navigate]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    supabase
+      .from('builder_applications')
+      .select('id', { count: 'exact', head: true })
+      .in('status', ['submitted', 'in_review'])
+      .then(({ count }) => setOpenApplications(count ?? 0));
+  }, [isAdmin]);
+
+  const shell = (children: React.ReactNode) => (
+    <div className="min-h-screen bg-background">
+      <Navbar />
+      <main className="pt-28 pb-24 px-6 md:px-12">
+        <div className="max-w-5xl mx-auto">{children}</div>
+      </main>
+      <Footer />
+    </div>
+  );
+
+  // The role is read with the profile, so wait for both before deciding.
+  if (loading || (user && !profile)) {
+    return shell(
+      <div className="flex justify-center py-24">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>,
+    );
+  }
+
+  if (!isAdmin) {
+    return shell(
+      <div className="text-center py-24">
+        <h1 className="text-2xl font-display font-bold mb-2">Admins only</h1>
+        <p className="text-muted-foreground">This area is for Educatefor.Life admins.</p>
+      </div>,
+    );
+  }
+
+  return shell(
+    <>
+      <header className="mb-10">
+        <div className="flex items-center gap-3 mb-2">
+          <Shield className="w-7 h-7 text-warm" />
+          <h1 className="text-3xl md:text-4xl font-display font-bold">Admin</h1>
+        </div>
+        <p className="text-muted-foreground">Tools for running the community. Only admins can see this page.</p>
+      </header>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <Link to="/admin/applications" className="group">
+          <div className="bg-card border border-border rounded-xl p-6 hover:border-primary/40 transition-colors h-full">
+            <ClipboardList className="w-8 h-8 text-primary mb-4" />
+            <h2 className="font-display text-lg font-semibold text-foreground group-hover:text-primary transition-colors">
+              Builders applications
+            </h2>
+            <p className="text-sm text-muted-foreground mt-2">
+              {openApplications === null
+                ? 'Review applications to the Builders program.'
+                : openApplications === 1
+                  ? '1 application is waiting for review.'
+                  : openApplications + ' applications are waiting for review.'}
+            </p>
+            <span className="inline-flex items-center gap-1 text-sm text-primary mt-4">
+              Review <ArrowRight className="w-4 h-4" />
+            </span>
+          </div>
+        </Link>
+      </div>
+    </>,
+  );
+};
+
+export default Admin;

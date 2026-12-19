@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ExternalLink, Hammer, Loader2, Mail } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Hammer, Loader2, Mail } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
@@ -175,6 +175,9 @@ const AdminApplications = () => {
   return shell(
     <>
       <header className="mb-8">
+        <Link to="/admin" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
+          <ArrowLeft className="w-4 h-4" /> Admin
+        </Link>
         <div className="flex items-center gap-3 mb-2">
           <Hammer className="w-6 h-6 text-warm" />
           <h1 className="text-3xl font-display font-bold">Builders applications</h1>
