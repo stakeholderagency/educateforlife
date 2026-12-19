@@ -49,8 +49,9 @@ const Section = ({ children, delay = 0 }: { children: React.ReactNode; delay?: n
 );
 
 const Programs = () => {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const joinHref = user ? '/dashboard' : '/auth';
+  const isBuilder = profile?.membership_tier === 'builders';
 
   return (
     <div className="min-h-screen bg-background">
@@ -281,21 +282,18 @@ const Programs = () => {
                       to know the community. When you are ready to build, apply.
                     </p>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                      <Button variant="hero" size="lg" disabled aria-disabled="true">
-                        Applications coming soon
+                      <Button variant="hero" size="lg" asChild>
+                        <Link to={user ? '/builders/apply' : '/auth'}>
+                          {isBuilder ? 'You are a Builder' : user ? 'Apply to Builders' : 'Join Pathways to apply'}
+                          <ArrowRight className="ml-2 w-4 h-4" />
+                        </Link>
                       </Button>
                       <p className="text-sm text-muted-foreground">
-                        {user ? (
-                          'Keep growing in Pathways meanwhile.'
-                        ) : (
-                          <>
-                            Meanwhile,{' '}
-                            <Link to="/auth" className="text-primary hover:underline">
-                              join Pathways free
-                            </Link>
-                            .
-                          </>
-                        )}
+                        {user
+                          ? isBuilder
+                            ? 'Welcome to Builders.'
+                            : 'Your application goes to our team for review.'
+                          : 'Pathways is free. Once you are a member, you can apply from here.'}
                       </p>
                     </div>
                   </div>

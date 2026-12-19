@@ -1,11 +1,13 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Users, BookOpen, Calendar, ArrowRight, Video } from 'lucide-react';
+import { Users, BookOpen, Calendar, ArrowRight, Video, Compass, Hammer, ClipboardList } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import Navbar from '@/components/Navbar';
+import { supabase } from '@/integrations/supabase/client';
+import { statusLabels, type ApplicationStatus } from '@/lib/builders';
 
 const Dashboard = () => {
   const { user, profile, loading } = useAuth();
@@ -15,6 +17,32 @@ const Dashboard = () => {
     if (!loading && !user) navigate('/auth');
     if (!loading && user && profile && !profile.onboarding_completed) navigate('/profile/setup');
   }, [user, profile, loading, navigate]);
+
+  const [applicationStatus, setApplicationStatus] = useState<ApplicationStatus | null>(null);
+  const [openApplications, setOpenApplications] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const [{ data: mine }, { data: roles }] = await Promise.all([
+        supabase
+          .from('builder_applications')
+          .select('status')
+          .eq('user_id', user.id)
+          .order('submitted_at', { ascending: false })
+          .limit(1),
+        supabase.from('user_roles').select('role').eq('user_id', user.id),
+      ]);
+      setApplicationStatus(mine?.[0]?.status ?? null);
+      if ((roles ?? []).some((r) => r.role === 'admin')) {
+        const { count } = await supabase
+          .from('builder_applications')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['submitted', 'in_review']);
+        setOpenApplications(count ?? 0);
+      }
+    })();
+  }, [user]);
 
   if (loading || !profile) {
     return (
@@ -36,6 +64,7 @@ const Dashboard = () => {
   }
 
   const displayName = profile.display_name || profile.full_name || 'Member';
+  const isBuilder = profile.membership_tier === 'builders';
 
   return (
     <div className="min-h-screen bg-background">
@@ -114,6 +143,57 @@ const Dashboard = () => {
               </div>
             </Link>
           </div>
+
+          {/* Membership */}
+          <div className="bg-card border border-border rounded-xl p-6 mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                {isBuilder ? (
+                  <Hammer className="w-6 h-6 text-warm mt-0.5" />
+                ) : (
+                  <Compass className="w-6 h-6 text-primary mt-0.5" />
+                )}
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-foreground">
+                    {isBuilder ? 'Builders member' : 'Pathways member'}
+                  </h2>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {isBuilder
+                      ? 'You are building a microbusiness with the community.'
+                      : applicationStatus
+                        ? `Builders application: ${statusLabels[applicationStatus].toLowerCase()}.`
+                        : 'Ready to build something that helps others? Apply to Builders.'}
+                  </p>
+                </div>
+              </div>
+              {!isBuilder && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={applicationStatus ? '/builders/apply' : '/programs#builders'}>
+                    {applicationStatus ? 'View application' : 'About Builders'}
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {openApplications !== null && (
+            <div className="bg-card border border-border rounded-xl p-6 mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <ClipboardList className="w-6 h-6 text-primary mt-0.5" />
+                  <div>
+                    <h2 className="font-display text-lg font-semibold text-foreground">Builders applications</h2>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {openApplications === 1 ? '1 application is waiting for review.' : `${openApplications} applications are waiting for review.`}
+                    </p>
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" asChild>
+                  <Link to="/admin/applications">Review</Link>
+                </Button>
+              </div>
+            </div>
+          )}
 
           {/* Profile Summary */}
           <div className="bg-card border border-border rounded-xl p-6">

@@ -39,6 +39,93 @@ export type Database = {
   }
   public: {
     Tables: {
+      builder_applications: {
+        Row: {
+          contact_email: string | null
+          created_at: string
+          crew_members: string | null
+          crew_needs: string | null
+          crew_status: string
+          decision_message: string | null
+          first_offer: string | null
+          focus_skills: string[]
+          hours_per_week: number | null
+          id: string
+          links: string | null
+          listening_so_far: string | null
+          problem: string
+          revenue_share_ack: boolean
+          review_note: string | null
+          reviewed_at: string | null
+          reviewer_id: string | null
+          status: Database["public"]["Enums"]["builder_application_status"]
+          strengths: string
+          submitted_at: string
+          teach_topic: string | null
+          updated_at: string
+          user_id: string
+          venture_stage: string
+          who_you_serve: string
+          will_teach: boolean
+        }
+        Insert: {
+          contact_email?: string | null
+          created_at?: string
+          crew_members?: string | null
+          crew_needs?: string | null
+          crew_status?: string
+          decision_message?: string | null
+          first_offer?: string | null
+          focus_skills?: string[]
+          hours_per_week?: number | null
+          id?: string
+          links?: string | null
+          listening_so_far?: string | null
+          problem: string
+          revenue_share_ack: boolean
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: Database["public"]["Enums"]["builder_application_status"]
+          strengths: string
+          submitted_at?: string
+          teach_topic?: string | null
+          updated_at?: string
+          user_id: string
+          venture_stage?: string
+          who_you_serve: string
+          will_teach?: boolean
+        }
+        Update: {
+          contact_email?: string | null
+          created_at?: string
+          crew_members?: string | null
+          crew_needs?: string | null
+          crew_status?: string
+          decision_message?: string | null
+          first_offer?: string | null
+          focus_skills?: string[]
+          hours_per_week?: number | null
+          id?: string
+          links?: string | null
+          listening_so_far?: string | null
+          problem?: string
+          revenue_share_ack?: boolean
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: Database["public"]["Enums"]["builder_application_status"]
+          strengths?: string
+          submitted_at?: string
+          teach_topic?: string | null
+          updated_at?: string
+          user_id?: string
+          venture_stage?: string
+          who_you_serve?: string
+          will_teach?: boolean
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           body: string
@@ -567,6 +654,7 @@ export type Database = {
         Row: {
           avatar_url: string | null
           bio: string | null
+          builder_since: string | null
           created_at: string
           display_name: string | null
           first_name: string | null
@@ -580,6 +668,7 @@ export type Database = {
           location_city: string | null
           location_country: string | null
           looking_for: string | null
+          membership_tier: Database["public"]["Enums"]["membership_tier"]
           member_type: Database["public"]["Enums"]["member_type"][] | null
           mission_statement: string | null
           offering: string | null
@@ -597,6 +686,7 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           bio?: string | null
+          builder_since?: string | null
           created_at?: string
           display_name?: string | null
           first_name?: string | null
@@ -610,6 +700,7 @@ export type Database = {
           location_city?: string | null
           location_country?: string | null
           looking_for?: string | null
+          membership_tier?: Database["public"]["Enums"]["membership_tier"]
           member_type?: Database["public"]["Enums"]["member_type"][] | null
           mission_statement?: string | null
           offering?: string | null
@@ -627,6 +718,7 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           bio?: string | null
+          builder_since?: string | null
           created_at?: string
           display_name?: string | null
           first_name?: string | null
@@ -640,6 +732,7 @@ export type Database = {
           location_city?: string | null
           location_country?: string | null
           looking_for?: string | null
+          membership_tier?: Database["public"]["Enums"]["membership_tier"]
           member_type?: Database["public"]["Enums"]["member_type"][] | null
           mission_statement?: string | null
           offering?: string | null
@@ -887,6 +980,15 @@ export type Database = {
         Returns: boolean
       }
       purge_old_chat_messages: { Args: never; Returns: undefined }
+      review_builder_application: {
+        Args: {
+          _application_id: string
+          _decision_message?: string
+          _review_note?: string
+          _status: Database["public"]["Enums"]["builder_application_status"]
+        }
+        Returns: Database["public"]["Tables"]["builder_applications"]["Row"]
+      }
     }
     Enums: {
       activity_type:
@@ -897,9 +999,16 @@ export type Database = {
         | "mentoring"
         | "workshop"
       app_role: "admin" | "moderator" | "member"
+      builder_application_status:
+        | "submitted"
+        | "in_review"
+        | "accepted"
+        | "declined"
+        | "withdrawn"
       connection_request_status: "pending" | "accepted" | "declined"
       interest_category: "passion" | "learning" | "expertise" | "seeking"
       member_type: "entrepreneur" | "academic" | "learner" | "professional"
+      membership_tier: "pathways" | "builders"
       work_type:
         | "startup"
         | "academic_institution"
@@ -1045,9 +1154,17 @@ export const Constants = {
         "workshop",
       ],
       app_role: ["admin", "moderator", "member"],
+      builder_application_status: [
+        "submitted",
+        "in_review",
+        "accepted",
+        "declined",
+        "withdrawn",
+      ],
       connection_request_status: ["pending", "accepted", "declined"],
       interest_category: ["passion", "learning", "expertise", "seeking"],
       member_type: ["entrepreneur", "academic", "learner", "professional"],
+      membership_tier: ["pathways", "builders"],
       work_type: [
         "startup",
         "academic_institution",
