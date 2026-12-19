@@ -23,3 +23,14 @@ Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern c
 - Needs the Supabase secret `WHEREBY_API_KEY` (`supabase secrets set`), and Whereby's **Allowed domains** must list `https://educatefor.life` and `https://www.educatefor.life` (a missing domain renders the room blank; previews can never work).
 - The page shows nothing until the member presses Join, so the browser does not ask for camera/microphone on arrival. Errors come back as `code`; the client owns the wording.
 - Not built: recording controls, scheduled sessions, who-is-in-the-room, an admin UI for teams.
+
+## Activity hub (/hub)
+
+The members' home base (migration `20261220090000_activity_hub.sql`): Townhall banner, the chat built in (`components/hub/HubChat.tsx`, latest 40 messages; /chat keeps the full history), Coming up, Townhall recordings, For you links, work groups.
+
+- **Coming up** = `community_events` (+ `community_event_attendees` for "I'm going"). Admins add any activity from the Hub; work group leads add their own group's. No link = the Townhall (or the group's room).
+- **Recordings** = `community_recordings`, links added by admins (YouTube/Vimeo play inline via `lib/video-embed.ts`). Whereby recording is not wired up.
+- **Work groups** = `community_teams` with `kind = 'workgroup'`, visible to every member; `join_mode` open or request. All writes go through RPCs (`create_work_group`, `join_work_group`, `leave_work_group`, `decide_work_group_request`); `list_work_groups()` returns counts and the caller's role. Each group gets the existing team video room.
+- **Since your last visit** = `hub_visits` (not a profiles column, so `updated_at` stays meaningful) + `hub_since()`; the page reads the counts, then calls `mark_hub_visit()`.
+- **Who is in the Townhall** comes from the shared chat presence channel: the Townhall page tracks `room: 'townhall'` while the member is in the call.
+
