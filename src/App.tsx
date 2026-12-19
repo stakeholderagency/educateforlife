@@ -27,6 +27,8 @@ import Chat from "./pages/Chat";
 import Skills from "./pages/Skills";
 import SkillDetail from "./pages/SkillDetail";
 import LegacyActivate from "./pages/LegacyActivate";
+import LegacyDecline from "./pages/LegacyDecline";
+import AdminRemoved from "./pages/AdminRemoved";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -47,6 +49,7 @@ const App = () => (
             <Route path="/builders/apply" element={<BuildersApply />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/admin/applications" element={<AdminApplications />} />
+            <Route path="/admin/removed" element={<AdminRemoved />} />
             <Route path="/code-of-conduct" element={<CodeOfConduct />} />
             <Route path="/code-of-conduct/draft" element={<Navigate to="/code-of-conduct" replace />} />
             <Route path="/townhall" element={<Townhall />} />
@@ -60,6 +63,7 @@ const App = () => (
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/profile/setup" element={<ProfileSetup />} />
             <Route path="/legacy/activate" element={<LegacyActivate />} />
+            <Route path="/legacy/decline" element={<LegacyDecline />} />
             <Route path="/members" element={<CommunityOverview />} />
             <Route path="/members/directory" element={<Members />} />
             <Route path="/members/legacy/:id" element={<LegacyMemberProfile />} />
