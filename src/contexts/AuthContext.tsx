@@ -28,6 +28,15 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
+// Once per signed-in member per page load: if their login email changed, the
+// member-account function renames their Brevo contact and email status to match.
+const emailSynced = new Set<string>();
+const syncEmailOnce = (userId: string) => {
+  if (emailSynced.has(userId)) return;
+  emailSynced.add(userId);
+  supabase.functions.invoke('member-account', { body: { action: 'sync_email' } }).catch(() => undefined);
+};
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -36,6 +45,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isAdmin, setIsAdmin] = useState(false);
 
   const fetchProfile = async (userId: string) => {
+    syncEmailOnce(userId);
     const { data } = await supabase
       .from('profiles')
       .select('*')
