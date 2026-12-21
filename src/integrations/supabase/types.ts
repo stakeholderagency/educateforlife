@@ -464,6 +464,8 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
+          image_alt: string | null
+          image_url: string | null
           link_label: string | null
           link_url: string | null
           pinned: boolean
@@ -475,6 +477,8 @@ export type Database = {
           created_at?: string
           created_by?: string
           id?: string
+          image_alt?: string | null
+          image_url?: string | null
           link_label?: string | null
           link_url?: string | null
           pinned?: boolean
@@ -486,6 +490,8 @@ export type Database = {
           created_at?: string
           created_by?: string
           id?: string
+          image_alt?: string | null
+          image_url?: string | null
           link_label?: string | null
           link_url?: string | null
           pinned?: boolean
