@@ -1,213 +1,112 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  MessagesSquare, Rocket, CalendarDays, GraduationCap, Lightbulb,
-  Send, Trash2, Users, Lock, Circle,
+  ArrowLeft, Ban, CalendarDays, Circle, ExternalLink, GraduationCap, Lightbulb, Lock, MessageCircle,
+  MessagesSquare, MoreVertical, Radio, Rocket, Users, Video,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChatPresence } from '@/hooks/useChatPresence';
+import { useChatOverview } from '@/hooks/useChatOverview';
+import { useIsMobile } from '@/hooks/use-mobile';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Badge } from '@/components/ui/badge';
-import CodeOfConductNotice from '@/components/CodeOfConductNotice';
-import { toast } from 'sonner';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import ChatPanel, { type PanelRoom } from '@/components/chat/ChatPanel';
+import FeaturedNow from '@/components/chat/FeaturedNow';
+import CatchUp from '@/components/chat/CatchUp';
+import { initialsOf, shortName } from '@/lib/hub';
+import { groupRooms, isLiveEventRoom, pickFeatured, roomTitle, type OverviewRoom } from '@/lib/chat';
 
 const ICONS: Record<string, typeof MessagesSquare> = {
-  MessagesSquare, Rocket, CalendarDays, GraduationCap, Lightbulb,
+  MessagesSquare, Rocket, CalendarDays, GraduationCap, Lightbulb, Users, MessageCircle,
 };
 
-interface Room {
-  id: string;
-  slug: string;
-  name: string;
-  description: string | null;
-  icon: string | null;
-}
+const eventWhenShort = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 
-interface Message {
-  id: string;
-  room_id: string;
-  user_id: string;
-  body: string;
-  created_at: string;
-}
-
-interface AuthorInfo {
-  name: string;
-  avatarUrl: string | null;
-}
-
-/** Privacy rule: show First Name + Last Initial to authenticated members. */
-const shortName = (first?: string | null, last?: string | null, display?: string | null) => {
-  if (first) return `${first}${last ? ` ${last[0]}.` : ''}`;
-  return display || 'Community Member';
-};
-
-const initialsOf = (name: string) =>
-  name.replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2)
-    .map((w) => w[0].toUpperCase()).join('') || '?';
-
-const timeLabel = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-const dayLabel = (iso: string) => {
-  const d = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date(Date.now() - 86400000);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
-};
-
+/**
+ * The chat. Rooms follow what is happening: community rooms, a room for each
+ * activity (live ones on top), your work groups and your one-to-one conversations.
+ * "Featured now" picks the conversation that matters most at this moment.
+ * On a phone it is a list, then one conversation full screen.
+ */
 const Chat = () => {
   const { slug } = useParams<{ slug: string }>();
+  const [params] = useSearchParams();
+  const focus = params.get('m');
+  const draft = params.get('draft');
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const { user, profile, loading } = useAuth();
+  const { rooms, loaded, markRead, reload } = useChatOverview(user?.id);
+  const [extraRoom, setExtraRoom] = useState<PanelRoom | null>(null);
+  const [blocked, setBlocked] = useState(false);
 
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [authors, setAuthors] = useState<Record<string, AuthorInfo>>({});
-  const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loadingMessages, setLoadingMessages] = useState(true);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const me = useMemo(() => (user ? {
+    userId: user.id,
+    name: shortName(profile?.first_name, profile?.last_name, profile?.display_name || profile?.full_name),
+    avatarUrl: profile?.avatar_url ?? null,
+  } : null), [user, profile]);
+  const online = useChatPresence(me, slug ?? null);
+  const townhallPeople = online.filter((o) => o.room === 'townhall');
 
-  const me = useMemo(() => {
-    if (!user) return null;
-    return {
-      userId: user.id,
-      name: shortName(profile?.first_name, profile?.last_name, profile?.display_name || profile?.full_name),
-      avatarUrl: profile?.avatar_url ?? null,
-    };
-  }, [user, profile]);
+  const sections = useMemo(() => groupRooms(rooms), [rooms]);
+  const active: OverviewRoom | undefined = rooms.find((r) => r.slug === slug);
 
-  const activeRoom = useMemo(
-    () => rooms.find((r) => r.slug === slug) ?? rooms[0] ?? null,
-    [rooms, slug],
-  );
-  const online = useChatPresence(me, activeRoom?.slug ?? null);
-
-  /* ---- rooms + admin flag ---- */
+  // What was new when the room was opened (the room is marked read right after).
+  const [arrival, setArrival] = useState<{ slug: string; unread: number; authors: string[] } | null>(null);
   useEffect(() => {
-    if (!user) return;
-    (async () => {
-      const [{ data: roomData }, { data: roleData }] = await Promise.all([
-        supabase.from('chat_rooms').select('id, slug, name, description, icon').order('sort_order'),
-        supabase.from('user_roles').select('role').eq('user_id', user.id),
-      ]);
-      setRooms(roomData ?? []);
-      setIsAdmin((roleData ?? []).some((r) => r.role === 'admin'));
-    })();
-  }, [user]);
+    if (active && arrival?.slug !== active.slug) setArrival({ slug: active.slug, unread: active.unread, authors: active.unread_authors });
+  }, [active, arrival?.slug]);
+  const arrived = arrival && arrival.slug === slug && arrival.unread > 0 ? arrival : null;
 
-  /* ---- redirect bare /chat to the first room ---- */
+  // Bare /chat: on a computer open the featured conversation; on a phone show the list.
   useEffect(() => {
-    if (!slug && rooms.length) navigate(`/chat/${rooms[0].slug}`, { replace: true });
-  }, [slug, rooms, navigate]);
-
-  /* ---- resolve author names ---- */
-  const hydrateAuthors = async (ids: string[]) => {
-    const missing = ids.filter((id) => id && !authors[id]);
-    if (!missing.length) return;
-    const { data } = await supabase
-      .from('profiles')
-      .select('user_id, first_name, last_name, display_name, full_name, avatar_url')
-      .in('user_id', Array.from(new Set(missing)));
-    if (!data) return;
-    setAuthors((prev) => {
-      const next = { ...prev };
-      data.forEach((p) => {
-        next[p.user_id] = {
-          name: shortName(p.first_name, p.last_name, p.display_name || p.full_name),
-          avatarUrl: p.avatar_url,
-        };
-      });
-      return next;
-    });
-  };
-
-  /* ---- messages + realtime ---- */
-  useEffect(() => {
-    if (!activeRoom || !user) return;
-    let cancelled = false;
-    setLoadingMessages(true);
-
-    (async () => {
-      const { data, error } = await supabase
-        .from('chat_messages')
-        .select('*')
-        .eq('room_id', activeRoom.id)
-        .order('created_at', { ascending: true })
-        .limit(200);
-      if (cancelled) return;
-      if (error) toast.error('Could not load messages');
-      const list = data ?? [];
-      setMessages(list);
-      setLoadingMessages(false);
-      hydrateAuthors(list.map((m) => m.user_id));
-    })();
-
-    const channel = supabase
-      .channel(`chat-room-${activeRoom.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `room_id=eq.${activeRoom.id}` },
-        (payload) => {
-          const msg = payload.new as Message;
-          setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-          hydrateAuthors([msg.user_id]);
-        },
-      )
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'chat_messages' },
-        (payload) => {
-          const gone = payload.old as Message;
-          setMessages((prev) => prev.filter((m) => m.id !== gone.id));
-        },
-      )
-      .subscribe();
-
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
-    };
+    if (slug || !loaded || isMobile) return;
+    const f = pickFeatured(rooms, { townhallPeople });
+    const target = f.room?.slug ?? rooms[0]?.slug;
+    if (target) navigate(`/chat/${target}`, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRoom?.id, user?.id]);
+  }, [slug, loaded, isMobile]);
+
+  // A room that is not in the list (an older event, say) is opened directly.
+  useEffect(() => {
+    setExtraRoom(null);
+    if (!slug || !loaded || active) return;
+    supabase.from('chat_rooms').select('id, slug, name, kind').eq('slug', slug).maybeSingle()
+      .then(({ data }) => {
+        if (data) setExtraRoom(data);
+        else { toast.error('That conversation is not available to you.'); navigate('/chat', { replace: true }); }
+      });
+  }, [slug, loaded, active, navigate]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, activeRoom?.id]);
+    if (!user || !active?.other_user_id) { setBlocked(false); return; }
+    supabase.from('chat_blocks').select('blocked_id').eq('blocker_id', user.id).eq('blocked_id', active.other_user_id)
+      .maybeSingle().then(({ data }) => setBlocked(!!data));
+  }, [user, active?.other_user_id]);
 
-  const send = async () => {
-    const body = input.trim();
-    if (!body || !activeRoom || !user || sending) return;
-    setSending(true);
-    setInput('');
-    const { error } = await supabase
-      .from('chat_messages')
-      .insert({ room_id: activeRoom.id, user_id: user.id, body });
-    if (error) {
-      toast.error('Message failed to send');
-      setInput(body);
+  const toggleBlock = async () => {
+    if (!user || !active?.other_user_id) return;
+    if (blocked) {
+      await supabase.from('chat_blocks').delete().eq('blocker_id', user.id).eq('blocked_id', active.other_user_id);
+      setBlocked(false);
+      toast.success(`You unblocked ${active.other_name}`);
+    } else {
+      if (!window.confirm(`Block ${active.other_name}? They won't be able to message you, invite you or see you in suggestions.`)) return;
+      const { error } = await supabase.from('chat_blocks').insert({ blocked_id: active.other_user_id });
+      if (error) return toast.error('Could not block.');
+      setBlocked(true);
+      toast.success(`You blocked ${active.other_name}`);
     }
-    setSending(false);
   };
 
-  const remove = async (id: string) => {
-    const { error } = await supabase.from('chat_messages').delete().eq('id', id);
-    if (error) toast.error('Could not delete message');
-    else setMessages((prev) => prev.filter((m) => m.id !== id));
-  };
-
-  /* ---- gate ---- */
   if (!loading && !user) {
     return (
       <div className="min-h-screen bg-background">
@@ -215,9 +114,7 @@ const Chat = () => {
         <main className="max-w-3xl mx-auto px-6 pt-40 pb-32 text-center">
           <Lock className="w-10 h-10 mx-auto text-primary mb-6" />
           <h1 className="font-display text-3xl md:text-4xl font-bold mb-4">Members only</h1>
-          <p className="text-muted-foreground mb-8">
-            The live community chat is open to signed-in Educatefor.Life members.
-          </p>
+          <p className="text-muted-foreground mb-8">The live community chat is open to signed-in Educatefor.Life members.</p>
           <Button asChild size="lg"><Link to="/auth">Sign in to join the conversation</Link></Button>
         </main>
         <Footer />
@@ -225,166 +122,173 @@ const Chat = () => {
     );
   }
 
-  let lastDay = '';
+  const panelRoom: PanelRoom | null = active
+    ? { id: active.id, slug: active.slug, name: roomTitle(active), kind: active.kind }
+    : extraRoom;
+  const open = (s: string) => navigate(`/chat/${s}`);
+
+  const roomButton = (r: OverviewRoom) => {
+    const Icon = ICONS[r.icon ?? ''] ?? MessagesSquare;
+    const isActive = r.slug === slug;
+    const here = online.filter((o) => o.room === r.slug).length;
+    const live = isLiveEventRoom(r);
+    return (
+      <button key={r.id} onClick={() => open(r.slug)} aria-current={isActive ? 'page' : undefined}
+        className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors min-h-[44px] ${
+          isActive ? 'border-primary/40 bg-primary/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-card hover:text-foreground'}`}>
+        {r.kind === 'direct' ? (
+          <Avatar className="h-6 w-6 shrink-0">
+            <AvatarImage src={r.other_avatar || undefined} />
+            <AvatarFallback className="text-[9px] bg-primary/20 text-primary">{initialsOf(r.other_name ?? '?')}</AvatarFallback>
+          </Avatar>
+        ) : live ? <Radio className="h-4 w-4 shrink-0 text-accent animate-pulse motion-reduce:animate-none" />
+          : <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-primary' : ''}`} />}
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-sm ${r.unread ? 'font-semibold text-foreground' : 'font-medium'}`}>{roomTitle(r)}</span>
+          {r.kind === 'event' && (
+            <span className="block truncate text-[11px] text-muted-foreground">{live ? 'Live now' : eventWhenShort(r.starts_at)}</span>
+          )}
+        </span>
+        {here > 0 && <span className="text-[11px] text-primary">{here}</span>}
+        {r.unread_mentions > 0 ? (
+          <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold text-accent-foreground">@{r.unread_mentions}</span>
+        ) : r.unread > 0 ? (
+          <span className="rounded-full bg-primary/20 px-1.5 text-[11px] font-semibold text-primary">{r.unread > 99 ? '99+' : r.unread}</span>
+        ) : null}
+      </button>
+    );
+  };
+
+  const section = (title: string, list: OverviewRoom[], empty?: React.ReactNode) => (
+    (list.length || empty) ? (
+      <div>
+        <p className="mb-1.5 px-1 text-xs uppercase tracking-widest text-muted-foreground">{title}</p>
+        <div className="space-y-0.5">
+          {list.map(roomButton)}
+          {!list.length && empty}
+        </div>
+      </div>
+    ) : null
+  );
+
+  const sidebar = (
+    <div className="space-y-5">
+      <FeaturedNow rooms={rooms} townhallPeople={townhallPeople} activeSlug={slug} onPick={open} compact />
+      {isMobile && <CatchUp rooms={rooms} onOpen={(r) => open(r.slug)} />}
+      {section('Community', sections.community)}
+      {section('Happening and coming up', sections.events)}
+      {section('Your work groups', sections.groups,
+        <Link to="/hub#groups" className="block px-3 py-2 text-sm text-primary hover:underline">Find or start a work group</Link>)}
+      {section('Direct messages', sections.direct,
+        <Link to="/people" className="block px-3 py-2 text-sm text-primary hover:underline">Find people to talk to</Link>)}
+    </div>
+  );
+
+  const contextLink = active?.kind === 'event' && active.event_id ? { to: `/events/${active.event_id}`, label: 'Event page', icon: CalendarDays }
+    : active?.kind === 'workgroup' && active.team_id ? { to: `/groups/${active.team_id}`, label: 'Group page', icon: Users }
+    : active?.kind === 'direct' && active.other_user_id ? { to: `/members/${active.other_user_id}`, label: 'Profile', icon: ExternalLink }
+    : null;
+  const ContextIcon = contextLink?.icon;
+  const liveTownhall = active && isLiveEventRoom(active) && (active.event_location === 'townhall' || active.event_kind === 'townhall');
+
+  const conversation = panelRoom ? (
+    <section className="flex min-h-0 flex-col rounded-2xl border border-border/50 bg-card/30 backdrop-blur">
+      <header className="flex items-center gap-2 border-b border-border/50 px-3 md:px-5 py-3">
+        {isMobile && (
+          <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label="All conversations" onClick={() => navigate('/chat')}>
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-display font-semibold">{panelRoom.name}</h2>
+          {active?.description && active.kind !== 'direct' && <p className="truncate text-xs text-muted-foreground">{active.description}</p>}
+          {active?.kind === 'direct' && <p className="text-xs text-muted-foreground">Only the two of you can see this conversation.</p>}
+        </div>
+        {liveTownhall && (
+          <Button asChild size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90">
+            <Link to="/townhall"><Video className="mr-1.5 h-4 w-4" /> Join</Link>
+          </Button>
+        )}
+        {active?.kind === 'workgroup' && active.team_id && (
+          <Button asChild size="sm" variant="outline" className="hidden sm:inline-flex">
+            <Link to={`/teams/${active.team_id}/room`}><Video className="mr-1.5 h-4 w-4" /> Video room</Link>
+          </Button>
+        )}
+        {contextLink && ContextIcon && (
+          <Button asChild size="sm" variant="ghost">
+            <Link to={contextLink.to} aria-label={contextLink.label}><ContextIcon className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">{contextLink.label}</span></Link>
+          </Button>
+        )}
+        {active?.kind === 'direct' && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Conversation options"><MoreVertical className="h-4 w-4" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={toggleBlock}><Ban className="mr-2 h-4 w-4" /> {blocked ? `Unblock ${active.other_name}` : `Block ${active.other_name}`}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </header>
+      {blocked && <p className="bg-destructive/10 px-5 py-2 text-xs text-destructive">You blocked this member. Unblock them to write here again.</p>}
+      <ChatPanel key={panelRoom.id} room={panelRoom} lastReadAt={active?.last_read_at ?? null} focusMessageId={focus} draft={draft}
+        onRead={() => { markRead(panelRoom.id); }}
+        scrollClass={isMobile ? 'h-[calc(100dvh-25rem)] min-h-[240px]' : 'h-[62vh]'} />
+    </section>
+  ) : null;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <Navbar />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-8 pt-24 md:pt-28 pb-10">
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
-          <h1 className="font-display text-3xl md:text-4xl font-bold">
-            <span className="text-gradient-primary">Live</span> commUnity chat
-          </h1>
-          <p className="text-muted-foreground mt-2 text-sm md:text-base">
-            Real-time rooms for members. Messages are kept for 30 days.
-          </p>
-        </motion.div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr_220px] gap-4 lg:gap-6">
-          {/* Rooms */}
-          <aside className="lg:sticky lg:top-28 self-start w-full">
-            <p className="text-xs uppercase tracking-widest text-muted-foreground mb-3 px-1">Rooms</p>
-            <div className="flex lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0">
-              {rooms.map((room) => {
-                const Icon = ICONS[room.icon ?? ''] ?? MessagesSquare;
-                const active = activeRoom?.id === room.id;
-                const count = online.filter((o) => o.room === room.slug).length;
-                return (
-                  <button
-                    key={room.id}
-                    onClick={() => navigate(`/chat/${room.slug}`)}
-                    className={`flex items-center gap-2.5 shrink-0 lg:w-full text-left rounded-xl px-3 py-2.5 border transition-colors ${
-                      active
-                        ? 'bg-primary/10 border-primary/40 text-foreground'
-                        : 'bg-card/40 border-border/50 text-muted-foreground hover:text-foreground hover:border-border'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-primary' : ''}`} />
-                    <span className="text-sm font-medium truncate">{room.name}</span>
-                    {count > 0 && (
-                      <Badge variant="secondary" className="ml-auto text-[10px] px-1.5 py-0">{count}</Badge>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
-
-          {/* Transcript */}
-          <section className="rounded-2xl border border-border/50 bg-card/30 backdrop-blur flex flex-col min-h-[60vh] h-[68vh]">
-            <header className="px-5 py-4 border-b border-border/50">
-              <h2 className="font-display font-semibold">{activeRoom?.name ?? 'Loading…'}</h2>
-              {activeRoom?.description && (
-                <p className="text-xs text-muted-foreground mt-0.5">{activeRoom.description}</p>
-              )}
-            </header>
-
-            <ScrollArea className="flex-1 px-5">
-              <div className="py-5 space-y-4">
-                {loadingMessages && (
-                  <p className="text-sm text-muted-foreground">Loading messages…</p>
-                )}
-                {!loadingMessages && !messages.length && (
-                  <div className="text-center py-16">
-                    <MessagesSquare className="w-8 h-8 mx-auto text-primary/50 mb-3" />
-                    <p className="text-sm text-muted-foreground">
-                      No messages yet — be the first to say hello.
-                    </p>
-                  </div>
-                )}
-                {messages.map((m) => {
-                  const author = authors[m.user_id];
-                  const name = m.user_id === user?.id ? 'You' : author?.name ?? 'Community Member';
-                  const day = dayLabel(m.created_at);
-                  const showDay = day !== lastDay;
-                  lastDay = day;
-                  const canDelete = m.user_id === user?.id || isAdmin;
-                  return (
-                    <div key={m.id}>
-                      {showDay && (
-                        <div className="flex items-center gap-3 my-5">
-                          <div className="h-px flex-1 bg-border/60" />
-                          <span className="text-[10px] uppercase tracking-widest text-muted-foreground">{day}</span>
-                          <div className="h-px flex-1 bg-border/60" />
-                        </div>
-                      )}
-                      <div className="group flex gap-3">
-                        <Avatar className="w-8 h-8 border border-primary/25 shrink-0">
-                          <AvatarImage src={author?.avatarUrl || undefined} />
-                          <AvatarFallback className="text-[11px] bg-primary/20 text-primary">
-                            {initialsOf(author?.name ?? name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline gap-2">
-                            <span className="text-sm font-medium">{name}</span>
-                            <span className="text-[11px] text-muted-foreground">{timeLabel(m.created_at)}</span>
-                            {canDelete && (
-                              <button
-                                onClick={() => remove(m.id)}
-                                aria-label="Delete message"
-                                className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                          <p className="text-sm text-foreground/90 whitespace-pre-wrap break-words">{m.body}</p>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-                <div ref={bottomRef} />
-              </div>
-            </ScrollArea>
-
-            <div className="px-4 pt-3 border-t border-border/50">
-              <CodeOfConductNotice />
-            </div>
-            <div className="p-4 pt-2 flex items-end gap-2">
-              <Textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    send();
-                  }
-                }}
-                placeholder={`Message ${activeRoom?.name ?? ''}…`}
-                rows={1}
-                maxLength={2000}
-                className="min-h-[44px] max-h-32 resize-none bg-background/60"
-              />
-              <Button size="icon" onClick={send} disabled={!input.trim() || sending} aria-label="Send message">
-                <Send className="w-4 h-4" />
-              </Button>
-            </div>
-          </section>
-
-          {/* Online */}
-          <aside className="lg:sticky lg:top-28 self-start w-full">
-            <p className="text-xs uppercase tracking-widest text-muted-foreground mb-3 px-1 flex items-center gap-2">
-              <Users className="w-3.5 h-3.5" /> Online · {online.length}
+      <main className={`flex-1 max-w-7xl w-full mx-auto px-3 md:px-8 ${isMobile && slug ? "pt-[72px] pb-2" : "pt-20 pb-6"} md:pt-28 md:pb-10`}>
+        {!(isMobile && slug) && (
+          <div className="mb-5 px-1">
+            <h1 className="font-display text-3xl md:text-4xl font-bold"><span className="text-gradient-primary">Live</span> commUnity chat</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Conversations follow what is happening. Messages are kept for 30 days. Type <span className="font-mono">/</span> for shortcuts.
             </p>
-            <div className="space-y-1.5">
-              {online.map((m) => (
-                <div key={m.userId} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 bg-card/40 border border-border/40">
-                  <Avatar className="w-7 h-7 border border-primary/25">
-                    <AvatarImage src={m.avatarUrl || undefined} />
-                    <AvatarFallback className="text-[10px] bg-primary/20 text-primary">{initialsOf(m.name)}</AvatarFallback>
-                  </Avatar>
-                  <span className="text-sm truncate">{m.userId === user?.id ? 'You' : m.name}</span>
-                  <Circle className="w-2 h-2 ml-auto fill-primary text-primary shrink-0" />
-                </div>
-              ))}
-              {!online.length && <p className="text-sm text-muted-foreground px-1">Nobody else here yet.</p>}
+          </div>
+        )}
+
+        {isMobile ? (
+          slug ? conversation : sidebar
+        ) : (
+          <div className="grid grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_210px] gap-5">
+            <aside className="sticky top-28 self-start max-h-[calc(100vh-8rem)] overflow-y-auto pr-1">{sidebar}</aside>
+            <div className="min-w-0 space-y-3">
+              {arrived && (
+                <p className="rounded-xl border border-accent/40 bg-accent/5 px-4 py-2.5 text-sm">
+                  <strong>While you were away:</strong> {arrived.unread} new {arrived.unread === 1 ? 'message' : 'messages'}
+                  {arrived.authors.length > 0 && <> from {arrived.authors.join(', ')}</>}
+                  <span className="text-muted-foreground"> · The orange line marks where you left off</span>
+                </p>
+              )}
+              {!arrived && <CatchUp rooms={rooms.filter((r) => r.slug !== slug)} onOpen={(r) => open(r.slug)} max={2} />}
+              {conversation ?? <p className="text-muted-foreground">Pick a conversation.</p>}
             </div>
-          </aside>
-        </div>
+            <aside className="hidden xl:block sticky top-28 self-start">
+              <p className="mb-3 flex items-center gap-2 px-1 text-xs uppercase tracking-widest text-muted-foreground">
+                <Users className="h-3.5 w-3.5" /> Online · {online.length}
+              </p>
+              <div className="space-y-1.5">
+                {online.map((m) => (
+                  <div key={m.userId} className="flex items-center gap-2.5 rounded-lg border border-border/40 bg-card/40 px-2 py-1.5">
+                    <Avatar className="h-7 w-7 border border-primary/25">
+                      <AvatarImage src={m.avatarUrl || undefined} />
+                      <AvatarFallback className="text-[10px] bg-primary/20 text-primary">{initialsOf(m.name)}</AvatarFallback>
+                    </Avatar>
+                    <span className="truncate text-sm">{m.userId === user?.id ? 'You' : m.name}</span>
+                    <Circle className="ml-auto h-2 w-2 shrink-0 fill-primary text-primary" />
+                  </div>
+                ))}
+                {!online.length && <p className="px-1 text-sm text-muted-foreground">Nobody else here yet.</p>}
+              </div>
+              <Button variant="ghost" size="sm" className="mt-3 w-full" onClick={reload}>Refresh</Button>
+            </aside>
+          </div>
+        )}
       </main>
-      <Footer />
+      {!isMobile && <Footer />}
     </div>
   );
 };

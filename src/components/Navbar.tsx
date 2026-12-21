@@ -33,6 +33,7 @@ const navLinks: NavLink[] = [
   { label: "Townhall", href: "/townhall", authOnly: true },
   { label: "Features", href: "/#features" },
   { label: "Members", href: "/members" },
+  { label: "People", href: "/people", authOnly: true },
 ];
 
 const Navbar = () => {

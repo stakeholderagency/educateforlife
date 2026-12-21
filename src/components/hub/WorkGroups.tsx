@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Check, ChevronDown, Mail, Plus, Users, Video, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Check, ChevronDown, Mail, MessagesSquare, Plus, Users, Video, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -31,6 +31,7 @@ const WorkGroups = ({ groups, since, onChanged }: {
   const [showAll, setShowAll] = useState(false);
   const [starting, setStarting] = useState(false);
   const [inviting, setInviting] = useState<{ id: string; name: string } | null>(null);
+  const navigate = useNavigate();
 
   // Your own groups first, then the newest.
   const sorted = [...groups].sort((a, b) => Number(!!b.my_role) - Number(!!a.my_role));
@@ -66,7 +67,7 @@ const WorkGroups = ({ groups, since, onChanged }: {
       {starting && (
         <StartWorkGroupDialog
           onClose={() => setStarting(false)}
-          onCreated={(id, name) => { setStarting(false); setOpenId(id); onChanged(); setInviting({ id, name }); }}
+          onCreated={(id) => { setStarting(false); onChanged(); navigate(`/groups/${id}?new=1`); }}
         />
       )}
       {inviting && (
@@ -132,7 +133,8 @@ const GroupCard = ({ group: g, tag, open, onToggle, onChanged, onInvite }: {
           <div className="flex flex-wrap gap-2">
             {g.my_role ? (
               <>
-                <Button size="sm" asChild><Link to={`/teams/${g.id}/room`}><Video className="w-4 h-4 mr-1.5" /> Group room</Link></Button>
+                <Button size="sm" asChild><Link to={`/groups/${g.id}`}><MessagesSquare className="w-4 h-4 mr-1.5" /> Open group</Link></Button>
+                <Button size="sm" variant="outline" asChild><Link to={`/teams/${g.id}/room`}><Video className="w-4 h-4 mr-1.5" /> Video room</Link></Button>
                 {g.my_role === 'lead' && (
                   <Button size="sm" variant="outline" onClick={onInvite}><Mail className="w-4 h-4 mr-1.5" /> Invite people</Button>
                 )}
@@ -152,6 +154,9 @@ const GroupCard = ({ group: g, tag, open, onToggle, onChanged, onInvite }: {
                   g.join_mode === 'open' ? `Welcome to ${g.name}` : 'Request sent to the group lead')}>
                 {g.join_mode === 'open' ? 'Join' : 'Ask to join'}
               </Button>
+            )}
+            {!g.my_role && (
+              <Button size="sm" variant="ghost" asChild><Link to={`/groups/${g.id}`}>View group</Link></Button>
             )}
           </div>
 
@@ -173,7 +178,7 @@ const GroupCard = ({ group: g, tag, open, onToggle, onChanged, onInvite }: {
   );
 };
 
-const StartWorkGroupDialog = ({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string, name: string) => void }) => {
+export const StartWorkGroupDialog = ({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string, name: string) => void }) => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [skillQuery, setSkillQuery] = useState('');

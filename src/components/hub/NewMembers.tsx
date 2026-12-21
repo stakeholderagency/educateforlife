@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, MapPin, Sparkles } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { shortName } from '@/lib/hub';
+import CommonGround from '@/components/chat/CommonGround';
 
 type NewMember = {
   user_id: string;
@@ -27,7 +28,7 @@ const joinedAgo = (iso: string) => {
   return `Joined ${new Date(iso).toLocaleDateString([], { month: 'short', year: 'numeric' })}`;
 };
 
-const MemberTile = ({ m, since, copy }: { m: NewMember; since: string | null; copy?: boolean }) => {
+const MemberTile = ({ m, since, copy, me }: { m: NewMember; since: string | null; copy?: boolean; me: string }) => {
   const isNew = since !== null && m.created_at > since;
   return (
     <li className="w-32 shrink-0" aria-hidden={copy || undefined}>
@@ -55,6 +56,15 @@ const MemberTile = ({ m, since, copy }: { m: NewMember; since: string | null; co
         )}
         <p className="mt-0.5 text-[11px] text-muted-foreground">{joinedAgo(m.created_at)}</p>
       </Link>
+      {m.user_id !== me && (copy ? (
+        <span className="mt-1.5 flex h-8 w-full items-center justify-center rounded-full border border-primary/50 text-xs font-medium text-primary">Say hi</span>
+      ) : (
+        <CommonGround userId={m.user_id} name={m.name} opener>
+          <button className="mt-1.5 h-8 w-full rounded-full border border-primary/50 text-xs font-medium text-primary hover:bg-primary/10">
+            Say hi
+          </button>
+        </CommonGround>
+      ))}
     </li>
   );
 };
@@ -172,8 +182,8 @@ const NewMembers = ({ userId, since }: { userId: string; since: string | null })
         onTouchStart={pause}
         onTouchEnd={resume}
       >
-        {members.map((m) => <MemberTile key={m.user_id} m={m} since={since} />)}
-        {looping && members.map((m) => <MemberTile key={`copy-${m.user_id}`} m={m} since={since} copy />)}
+        {members.map((m) => <MemberTile key={m.user_id} m={m} since={since} me={userId} />)}
+        {looping && members.map((m) => <MemberTile key={`copy-${m.user_id}`} m={m} since={since} copy me={userId} />)}
       </ul>
     </section>
   );

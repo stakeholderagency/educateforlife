@@ -16,6 +16,8 @@ import { ArrowLeft, ArrowRight, Check, X, Plus, Rocket, GraduationCap, Heart, Br
 import type { Enums } from '@/integrations/supabase/types';
 import { useEffect } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import TagField from '@/components/TagField';
+import { HERE_FOR } from '@/lib/chat';
 
 type MemberType = Enums<'member_type'>;
 type WorkType = Enums<'work_type'>;
@@ -70,7 +72,7 @@ const ProfileSetup = () => {
   const [workId, setWorkId] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => (typeof window !== 'undefined' && window.location.hash === '#matching' ? 3 : 0));
   const [saving, setSaving] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -109,6 +111,12 @@ const ProfileSetup = () => {
   const [offering, setOffering] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
+  // Matching: used to suggest people, work groups and helpers (no AI, always with reasons).
+  const [goals, setGoals] = useState<string[]>([]);
+  const [offers, setOffers] = useState<string[]>([]);
+  const [seeking, setSeeking] = useState<string[]>([]);
+  const [hereFor, setHereFor] = useState<string[]>([]);
+  const [matchingOptOut, setMatchingOptOut] = useState(false);
 
   // Check for legacy member data to pre-fill
   useEffect(() => {
@@ -168,6 +176,11 @@ const ProfileSetup = () => {
     setOffering(p.offering || '');
     setLinkedinUrl(p.linkedin_url || '');
     setWebsiteUrl(p.website_url || '');
+    setGoals(p.goals || []);
+    setOffers(p.offers || []);
+    setSeeking(p.seeking || []);
+    setHereFor(p.here_for || []);
+    setMatchingOptOut(!!p.matching_opt_out);
     setAvatarUrl(p.avatar_url || null);
     setEmail(user.email || '');
     setPrefilled(true);
@@ -296,6 +309,11 @@ const ProfileSetup = () => {
         offering,
         linkedin_url: linkedinUrl || null,
         website_url: websiteUrl || null,
+        goals,
+        offers,
+        seeking,
+        here_for: hereFor,
+        matching_opt_out: matchingOptOut,
         referrer_name: referrerName || null,
         onboarding_completed: true,
         ...legacyExtras,
@@ -675,6 +693,40 @@ const ProfileSetup = () => {
                     <Label>What Can You Offer?</Label>
                     <Textarea value={offering} onChange={(e) => setOffering(e.target.value)} placeholder="Expertise, mentoring, resources, connections..." rows={2} />
                   </div>
+                  <section id="matching" className="space-y-5 rounded-xl border border-primary/30 bg-primary/5 p-4 scroll-mt-28">
+                    <div>
+                      <h3 className="font-display font-semibold">Help us connect you with the right people</h3>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        We use only what you write here (and your skills and interests) to suggest people, work groups and who could answer
+                        questions, and we always show why. Nothing is sent anywhere else.
+                      </p>
+                    </div>
+                    <fieldset className="space-y-2">
+                      <legend className="text-sm font-medium mb-1">I'm here to…</legend>
+                      <div className="flex flex-wrap gap-2">
+                        {HERE_FOR.map((h) => {
+                          const on = hereFor.includes(h.value);
+                          return (
+                            <button key={h.value} type="button" aria-pressed={on}
+                              onClick={() => setHereFor(on ? hereFor.filter((x) => x !== h.value) : [...hereFor, h.value])}
+                              className={`rounded-full border px-3 py-1 text-sm ${on ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}>
+                              {h.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                    <TagField id="pf-goals" label="My personal goals" max={6} value={goals} onChange={setGoals}
+                      placeholder="e.g. Start a learning circle" hint="What you want to achieve in the next year or so." />
+                    <TagField id="pf-offers" label="What I can offer others" max={8} value={offers} onChange={setOffers}
+                      placeholder="e.g. Mentoring" suggestions={['Mentoring', 'Feedback', 'Introductions', 'Facilitation', 'Workshops', 'Coaching']} />
+                    <TagField id="pf-seeking" label="What I'm looking for" max={8} value={seeking} onChange={setSeeking}
+                      placeholder="e.g. A co-founder" suggestions={['A mentor', 'Collaborators', 'Feedback', 'Funding', 'A co-founder', 'Learning partners']} />
+                    <label className="flex items-start gap-3 text-sm">
+                      <input type="checkbox" className="mt-1 accent-primary" checked={matchingOptOut} onChange={(e) => setMatchingOptOut(e.target.checked)} />
+                      <span><b>Don't suggest me to other members.</b> <span className="text-muted-foreground">You can still chat, join groups and see suggestions yourself.</span></span>
+                    </label>
+                  </section>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>LinkedIn (optional)</Label>

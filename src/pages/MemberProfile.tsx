@@ -9,11 +9,14 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { motion } from 'framer-motion';
 import {
   MapPin, Globe, Linkedin, Rocket, GraduationCap, Heart, Briefcase,
-  ArrowLeft, Edit, Calendar, UserPlus, Users
+  ArrowLeft, Edit, Calendar, UserPlus, Users, Sparkles
 } from 'lucide-react';
 import type { Enums, Tables } from '@/integrations/supabase/types';
 import Navbar from '@/components/Navbar';
-import InviteToConnectDialog from '@/components/InviteToConnectDialog';
+import CommonGround from '@/components/chat/CommonGround';
+import MessageButton from '@/components/chat/MessageButton';
+import { hereForLabel } from '@/lib/chat';
+import { shortName } from '@/lib/hub';
 import IntroVideoCard from '@/components/IntroVideoCard';
 
 type MemberType = Enums<'member_type'>;
@@ -185,14 +188,12 @@ const MemberProfile = () => {
                     </a>
                   )}
                   {!isOwnProfile && userId && (
-                    <InviteToConnectDialog
-                      recipientName={
-                        (p.first_name || p.last_name)
-                          ? `${p.first_name || ''} ${p.last_name || ''}`.trim()
-                          : (profile.display_name || profile.full_name || 'this member')
-                      }
-                      toUserId={userId}
-                    />
+                    <>
+                      <MessageButton userId={userId} />
+                      <CommonGround userId={userId} name={shortName(p.first_name, p.last_name, profile.display_name || profile.full_name)}>
+                        <Button variant="hero" size="sm"><Sparkles className="w-4 h-4 mr-1" /> In common · Connect</Button>
+                      </CommonGround>
+                    </>
                   )}
                 </div>
               </div>
@@ -250,6 +251,24 @@ const MemberProfile = () => {
                   </div>
                 </div>
               )}
+              {(p.here_for?.length ?? 0) > 0 && (
+                <div className="mb-4">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Here to</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(p.here_for as string[]).map((h) => <Badge key={h} className="text-xs bg-primary/15 text-primary hover:bg-primary/20">{hereForLabel(h)}</Badge>)}
+                  </div>
+                </div>
+              )}
+              {[['Goals', p.goals], ['Offers', p.offers], ['Looking for', p.seeking]].map(([label, list]) => (
+                (list as string[] | null)?.length ? (
+                  <div key={label as string} className="mb-4">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">{label as string}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(list as string[]).map((x) => <Badge key={x} variant="secondary" className="text-xs">{x}</Badge>)}
+                    </div>
+                  </div>
+                ) : null
+              ))}
               {profile.looking_for && (
                 <div className="mb-3">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Looking For</p>

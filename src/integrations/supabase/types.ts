@@ -131,6 +131,13 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          invite_id: string | null
+          is_question: boolean
+          kind: string
+          last_reply_at: string | null
+          mentions: string[]
+          parent_id: string | null
+          reply_count: number
           room_id: string
           user_id: string
         }
@@ -138,6 +145,13 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          invite_id?: string | null
+          is_question?: boolean
+          kind?: string
+          last_reply_at?: string | null
+          mentions?: string[]
+          parent_id?: string | null
+          reply_count?: number
           room_id: string
           user_id: string
         }
@@ -145,6 +159,13 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          invite_id?: string | null
+          is_question?: boolean
+          kind?: string
+          last_reply_at?: string | null
+          mentions?: string[]
+          parent_id?: string | null
+          reply_count?: number
           room_id?: string
           user_id?: string
         }
@@ -160,31 +181,241 @@ export type Database = {
       }
       chat_rooms: {
         Row: {
+          archived_at: string | null
           created_at: string
           description: string | null
+          direct_key: string | null
+          event_id: string | null
           icon: string | null
           id: string
+          kind: string
           name: string
           slug: string
           sort_order: number
+          team_id: string | null
         }
         Insert: {
+          archived_at?: string | null
           created_at?: string
           description?: string | null
+          direct_key?: string | null
+          event_id?: string | null
           icon?: string | null
           id?: string
+          kind?: string
           name: string
           slug: string
           sort_order?: number
+          team_id?: string | null
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           description?: string | null
+          direct_key?: string | null
+          event_id?: string | null
           icon?: string | null
           id?: string
+          kind?: string
           name?: string
           slug?: string
           sort_order?: number
+          team_id?: string | null
+        }
+        Relationships: []
+      }
+      chat_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          message_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      chat_reads: {
+        Row: {
+          last_read_at: string
+          room_id: string
+          user_id: string
+        }
+        Insert: {
+          last_read_at?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          last_read_at?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      chat_room_members: {
+        Row: {
+          created_at: string
+          room_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      chat_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        Insert: {
+          blocked_id: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      chat_invites: {
+        Row: {
+          created_at: string
+          from_user: string
+          id: string
+          kind: string
+          note: string | null
+          reasons: string[]
+          responded_at: string | null
+          room_id: string | null
+          status: string
+          team_id: string | null
+          to_user: string
+        }
+        Insert: {
+          created_at?: string
+          from_user: string
+          id?: string
+          kind: string
+          note?: string | null
+          reasons?: string[]
+          responded_at?: string | null
+          room_id?: string | null
+          status?: string
+          team_id?: string | null
+          to_user: string
+        }
+        Update: {
+          created_at?: string
+          from_user?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          reasons?: string[]
+          responded_at?: string | null
+          room_id?: string | null
+          status?: string
+          team_id?: string | null
+          to_user?: string
+        }
+        Relationships: []
+      }
+      chat_message_reports: {
+        Row: {
+          author_id: string | null
+          body_snapshot: string
+          created_at: string
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          message_id: string | null
+          note: string | null
+          reason: string
+          reporter_id: string
+          room_name: string | null
+          status: string
+        }
+        Insert: {
+          author_id?: string | null
+          body_snapshot: string
+          created_at?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          message_id?: string | null
+          note?: string | null
+          reason: string
+          reporter_id: string
+          room_name?: string | null
+          status?: string
+        }
+        Update: {
+          author_id?: string | null
+          body_snapshot?: string
+          created_at?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          message_id?: string | null
+          note?: string | null
+          reason?: string
+          reporter_id?: string
+          room_name?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      contribution_events: {
+        Row: {
+          created_at: string
+          from_user: string | null
+          id: string
+          kind: string
+          note: string | null
+          ref_message_id: string | null
+          user_id: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          from_user?: string | null
+          id?: string
+          kind: string
+          note?: string | null
+          ref_message_id?: string | null
+          user_id: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          from_user?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          ref_message_id?: string | null
+          user_id?: string
+          value?: string
         }
         Relationships: []
       }
@@ -1015,6 +1246,11 @@ export type Database = {
       }
       profiles: {
         Row: {
+          goals: string[]
+          offers: string[]
+          seeking: string[]
+          here_for: string[]
+          matching_opt_out: boolean
           avatar_url: string | null
           bio: string | null
           builder_since: string | null
@@ -1047,6 +1283,11 @@ export type Database = {
           website_url: string | null
         }
         Insert: {
+          goals?: string[]
+          offers?: string[]
+          seeking?: string[]
+          here_for?: string[]
+          matching_opt_out?: boolean
           avatar_url?: string | null
           bio?: string | null
           builder_since?: string | null
@@ -1079,6 +1320,11 @@ export type Database = {
           website_url?: string | null
         }
         Update: {
+          goals?: string[]
+          offers?: string[]
+          seeking?: string[]
+          here_for?: string[]
+          matching_opt_out?: boolean
           avatar_url?: string | null
           bio?: string | null
           builder_since?: string | null
@@ -1264,6 +1510,10 @@ export type Database = {
       }
       public_profiles: {
         Row: {
+          goals: string[] | null
+          offers: string[] | null
+          seeking: string[] | null
+          here_for: string[] | null
           avatar_url: string | null
           bio: string | null
           created_at: string | null
@@ -1291,6 +1541,10 @@ export type Database = {
           website_url: string | null
         }
         Insert: {
+          goals?: string[] | null
+          offers?: string[] | null
+          seeking?: string[] | null
+          here_for?: string[] | null
           avatar_url?: string | null
           bio?: string | null
           created_at?: string | null
@@ -1318,6 +1572,10 @@ export type Database = {
           website_url?: string | null
         }
         Update: {
+          goals?: string[] | null
+          offers?: string[] | null
+          seeking?: string[] | null
+          here_for?: string[] | null
           avatar_url?: string | null
           bio?: string | null
           created_at?: string | null
@@ -1348,6 +1606,51 @@ export type Database = {
       }
     }
     Functions: {
+      chat_overview: {
+        Args: never
+        Returns: {
+          id: string; slug: string; name: string; description: string | null; icon: string | null; kind: string
+          sort_order: number; event_id: string | null; team_id: string | null; event_kind: string | null
+          event_location: string | null; starts_at: string | null; ends_at: string | null; i_am_going: boolean
+          other_user_id: string | null; other_name: string | null; other_avatar: string | null
+          last_message_at: string | null; last_read_at: string | null; unread: number; unread_mentions: number
+          unread_authors: string[]; first_unread_id: string | null
+        }[]
+      }
+      mark_chat_read: { Args: { _room_id: string }; Returns: undefined }
+      open_direct_chat: { Args: { _other: string }; Returns: string }
+      report_chat_message: { Args: { _message_id: string; _reason: string; _note?: string | null }; Returns: undefined }
+      resolve_chat_report: { Args: { _report_id: string; _remove: boolean }; Returns: undefined }
+      send_chat_invite: {
+        Args: { _kind: string; _to: string; _team_id?: string | null; _reasons?: string[]; _note?: string | null }
+        Returns: string
+      }
+      respond_chat_invite: { Args: { _invite_id: string; _accept: boolean }; Returns: undefined }
+      withdraw_chat_invite: { Args: { _invite_id: string }; Returns: undefined }
+      thank_member: { Args: { _room_id: string; _to: string; _value: string; _note?: string | null }; Returns: string }
+      can_read_chat_room: { Args: { _room_id: string; _user_id: string }; Returns: boolean }
+      can_post_chat_room: { Args: { _room_id: string; _user_id: string }; Returns: boolean }
+      match_members: {
+        Args: { _purpose: string; _team_id?: string | null; _other?: string | null; _text?: string | null; _room_id?: string | null; _limit?: number }
+        Returns: { user_id: string; name: string; avatar_url: string | null; headline: string | null; score: number; reasons: string[] }[]
+      }
+      related_messages: {
+        Args: { _text: string; _exclude?: string | null }
+        Returns: { id: string; room_slug: string; room_name: string; author: string; excerpt: string; created_at: string; hits: number }[]
+      }
+      explore_members: {
+        Args: { _section: string; _limit?: number }
+        Returns: { user_id: string; name: string; avatar_url: string | null; headline: string | null; location: string | null; detail: string | null }[]
+      }
+      work_group_detail: { Args: { _team_id: string }; Returns: Json }
+      member_names: {
+        Args: { _ids: string[] }
+        Returns: { user_id: string; name: string; first_name: string | null; avatar_url: string | null }[]
+      }
+      mention_search: {
+        Args: { _q: string; _room_id?: string | null }
+        Returns: { user_id: string; name: string; first_name: string | null; avatar_url: string | null }[]
+      }
       can_host_events: {
         Args: { _user_id: string }
         Returns: boolean
