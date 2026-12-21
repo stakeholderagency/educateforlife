@@ -458,6 +458,42 @@ export type Database = {
         }
         Relationships: []
       }
+      hub_announcements: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          link_label: string | null
+          link_url: string | null
+          pinned: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          link_label?: string | null
+          link_url?: string | null
+          pinned?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          link_label?: string | null
+          link_url?: string | null
+          pinned?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       community_recordings: {
         Row: {
           created_at: string
