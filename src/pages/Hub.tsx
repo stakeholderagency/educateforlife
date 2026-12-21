@@ -15,6 +15,7 @@ import Recordings, { type Recording } from '@/components/hub/Recordings';
 import WorkGroups from '@/components/hub/WorkGroups';
 import ForYou, { type ForYouLink } from '@/components/hub/ForYou';
 import NewMembers from '@/components/hub/NewMembers';
+import Announcements from '@/components/hub/Announcements';
 import LibraryShowcase from '@/components/hub/LibraryShowcase';
 import { skills as skillCatalogue } from '@/data/skills';
 import { initialsOf, shortName, type HubEvent, type WorkGroup } from '@/lib/hub';
@@ -263,6 +264,8 @@ const Hub = () => {
 
           <div className="flex flex-wrap items-start gap-7">
             <div className="min-w-0 flex-[999_1_600px] space-y-7">
+              <Announcements userId={user.id} canPost={canHost} isAdmin={isAdmin} since={lastVisit ?? null} />
+
               <section aria-label="Townhall" className="flex flex-wrap items-center gap-6 rounded-2xl border border-border bg-gradient-to-br from-card to-secondary/40 p-6">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent/15">
                   <Video className="w-8 h-8 text-accent" />
