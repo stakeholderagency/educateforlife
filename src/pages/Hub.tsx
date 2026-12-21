@@ -14,6 +14,8 @@ import UpcomingEvents from '@/components/hub/UpcomingEvents';
 import Recordings, { type Recording } from '@/components/hub/Recordings';
 import WorkGroups from '@/components/hub/WorkGroups';
 import ForYou, { type ForYouLink } from '@/components/hub/ForYou';
+import NewMembers from '@/components/hub/NewMembers';
+import LibraryShowcase from '@/components/hub/LibraryShowcase';
 import { skills as skillCatalogue } from '@/data/skills';
 import { initialsOf, shortName, type HubEvent, type WorkGroup } from '@/lib/hub';
 import { statusLabels, type ApplicationStatus } from '@/lib/builders';
@@ -288,9 +290,13 @@ const Hub = () => {
                 </Button>
               </section>
 
+              <NewMembers userId={user.id} since={lastVisit ?? null} />
+
               <HubChat userId={user.id} online={online} />
 
               <UpcomingEvents userId={user.id} events={events} canCreate={canHost || ledGroups.length > 0} onChanged={loadEvents} />
+
+              <LibraryShowcase />
 
               <Recordings recordings={recordings} isAdmin={isAdmin} since={lastVisit ?? null} onChanged={loadRecordings} />
             </div>
