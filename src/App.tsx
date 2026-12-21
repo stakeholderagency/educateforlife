@@ -15,6 +15,10 @@ import EventForm from "./pages/EventForm";
 import GuestEvent from "./pages/GuestEvent";
 import GroupInvite from "./pages/GroupInvite";
 import AdminEventHosts from "./pages/AdminEventHosts";
+import AdminReports from "./pages/AdminReports";
+import WorkGroupPage from "./pages/WorkGroupPage";
+import People from "./pages/People";
+import MobileTabBar from "./components/MobileTabBar";
 import CommunityOverview from "./pages/CommunityOverview";
 import Members from "./pages/Members";
 import MemberProfile from "./pages/MemberProfile";
@@ -63,10 +67,13 @@ const App = () => (
             <Route path="/admin/applications" element={<AdminApplications />} />
             <Route path="/admin/removed" element={<AdminRemoved />} />
             <Route path="/admin/event-hosts" element={<AdminEventHosts />} />
+            <Route path="/admin/reports" element={<AdminReports />} />
             <Route path="/code-of-conduct" element={<CodeOfConduct />} />
             <Route path="/code-of-conduct/draft" element={<Navigate to="/code-of-conduct" replace />} />
             <Route path="/townhall" element={<Townhall />} />
             <Route path="/teams/:teamId/room" element={<TeamRoom />} />
+            <Route path="/groups/:id" element={<WorkGroupPage />} />
+            <Route path="/people" element={<People />} />
             <Route path="/library" element={<Library />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/chat/:slug" element={<Chat />} />
@@ -83,6 +90,7 @@ const App = () => (
             <Route path="/members/:userId" element={<MemberProfile />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <MobileTabBar />
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

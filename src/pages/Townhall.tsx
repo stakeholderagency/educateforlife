@@ -8,6 +8,9 @@ import Footer from '@/components/Footer';
 import VideoRoom from '@/components/video/VideoRoom';
 import { useChatPresence } from '@/hooks/useChatPresence';
 import { shortName } from '@/lib/hub';
+import { useChatOverview } from '@/hooks/useChatOverview';
+import ChatPanel from '@/components/chat/ChatPanel';
+import { isLiveEventRoom, isTownhallRoom } from '@/lib/chat';
 
 const TOWNHALL = { room: 'townhall' } as const;
 
@@ -24,6 +27,10 @@ const Townhall = () => {
   } : null), [user, profile]);
   useChatPresence(me, inCall ? 'townhall' : null);
 
+  // The chat beside the video: the live Townhall session's own room, else General.
+  const { rooms, markRead } = useChatOverview(user?.id);
+  const chatRoom = rooms.find((r) => isLiveEventRoom(r) && isTownhallRoom(r)) ?? rooms.find((r) => r.slug === 'general');
+
   // The Townhall is for signed-in members only.
   useEffect(() => {
     if (!loading && !user) navigate('/auth', { replace: true });
@@ -32,7 +39,7 @@ const Townhall = () => {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
-      <div className="max-w-5xl mx-auto px-6 pt-28 pb-24">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 pt-24 md:pt-28 pb-24">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center mb-10">
           <div className="flex items-center justify-center gap-3 mb-4">
             <Video className="w-10 h-10 text-primary" />
@@ -46,7 +53,21 @@ const Townhall = () => {
           </p>
         </motion.div>
 
-        {user && <VideoRoom target={TOWNHALL} joinLabel="Join the Townhall" onLiveChange={setInCall} />}
+        {user && (
+          <div className="grid gap-6 lg:grid-cols-[1fr_380px] items-start">
+            <VideoRoom target={TOWNHALL} joinLabel="Join the Townhall" onLiveChange={setInCall} />
+            {chatRoom && (
+              <section aria-label="Townhall chat" className="rounded-2xl border border-border bg-card overflow-hidden">
+                <header className="border-b border-border px-4 py-3">
+                  <h2 className="font-display font-semibold">{chatRoom.kind === 'event' ? `Live chat: ${chatRoom.name}` : 'Chat while you are here'}</h2>
+                  <p className="text-xs text-muted-foreground">Share links and questions without interrupting the speaker.</p>
+                </header>
+                <ChatPanel key={chatRoom.id} room={{ id: chatRoom.id, slug: chatRoom.slug, name: chatRoom.name, kind: chatRoom.kind }}
+                  lastReadAt={chatRoom.last_read_at} onRead={() => markRead(chatRoom.id)} scrollClass="h-[50vh]" />
+              </section>
+            )}
+          </div>
+        )}
       </div>
       <Footer />
     </div>

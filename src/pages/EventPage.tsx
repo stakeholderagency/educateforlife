@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, CalendarPlus, Check, Download, ExternalLink, Loader2, MapPin, Pencil, Send, Trash2, UserPlus, Video,
+  ArrowLeft, CalendarPlus, Check, Download, ExternalLink, Loader2, MapPin, Pencil, Trash2, UserPlus, Video,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import Navbar from '@/components/Navbar';
@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { eventKindLabel, initialsOf, isHappeningNow, shortName } from '@/lib/hub';
+import ChatPanel, { type PanelRoom } from '@/components/chat/ChatPanel';
 import {
   EVENT_SELECT, downloadIcs, endOf, googleCalendarUrl, longDay, myTimeZone, placeOf, timeRange,
   type EventRow, type Rsvp,
@@ -20,7 +21,6 @@ import {
 
 type Person = { user_id: string; name: string; avatar: string | null };
 type Attendee = Person & { status: Rsvp };
-type Comment = { id: string; user_id: string; body: string; created_at: string };
 type Guest = { id: string; name: string; status: string };
 
 const RSVP_OPTIONS: { value: Rsvp; label: string }[] = [
@@ -38,11 +38,11 @@ const EventPage = () => {
   const [people, setPeople] = useState<Record<string, Person>>({});
   const [attendees, setAttendees] = useState<Attendee[]>([]);
   const [acceptedGuests, setAcceptedGuests] = useState(0);
-  const [comments, setComments] = useState<Comment[]>([]);
   const [myGuests, setMyGuests] = useState<Guest[]>([]);
   const [hostName, setHostName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [chatRoom, setChatRoom] = useState<PanelRoom | null>(null);
+  const [chatRead, setChatRead] = useState<string | null>(null);
   const [guest, setGuest] = useState({ name: '', email: '', note: '' });
   const [inviting, setInviting] = useState(false);
 
@@ -68,16 +68,23 @@ const EventPage = () => {
     const { data: e } = await supabase.from('community_events').select(EVENT_SELECT).eq('id', id).maybeSingle();
     if (!e) { setMissing(true); return; }
     setEvent(e as EventRow);
-    const [{ data: a }, { data: c }, { data: g }, { data: seats }] = await Promise.all([
+    const roomQuery = e.team_id
+      ? supabase.from('chat_rooms').select('id, slug, name, kind').eq('team_id', e.team_id).maybeSingle()
+      : supabase.from('chat_rooms').select('id, slug, name, kind').eq('event_id', id).maybeSingle();
+    const [{ data: a }, { data: room }, { data: g }, { data: seats }] = await Promise.all([
       supabase.from('community_event_attendees').select('user_id, status').eq('event_id', id),
-      supabase.from('event_comments').select('id, user_id, body, created_at').eq('event_id', id).order('created_at').limit(200),
+      roomQuery,
       supabase.from('event_guests').select('id, name, status').eq('event_id', id).eq('invited_by', user.id).order('created_at'),
       supabase.rpc('event_guest_seats', { _event_id: id }),
     ]);
-    setComments((c ?? []) as Comment[]);
+    setChatRoom(room ?? null);
+    if (room) {
+      const { data: mark } = await supabase.from('chat_reads').select('last_read_at').eq('room_id', room.id).eq('user_id', user.id).maybeSingle();
+      setChatRead(mark?.last_read_at ?? null);
+    }
     setMyGuests((g ?? []) as Guest[]);
     setAcceptedGuests(Number(seats ?? 0));
-    const map = await hydrate([...(a ?? []).map((x) => x.user_id), ...(c ?? []).map((x) => x.user_id), e.created_by ?? '']);
+    const map = await hydrate([...(a ?? []).map((x) => x.user_id), e.created_by ?? '']);
     setAttendees((a ?? []).map((x) => ({
       ...(map[x.user_id] ?? { user_id: x.user_id, name: 'Member', avatar: null }), status: x.status as Rsvp,
     })));
@@ -106,19 +113,6 @@ const EventPage = () => {
     setBusy(false);
     if (error) toast.error(/event_full/.test(error.message) ? 'Sorry, this event is full.' : 'Could not save your answer.');
     else load();
-  };
-
-  const post = async () => {
-    const body = draft.trim();
-    if (!body || !event) return;
-    const { error } = await supabase.from('event_comments').insert({ event_id: event.id, body });
-    if (error) toast.error('Could not post that.');
-    else { setDraft(''); load(); }
-  };
-
-  const removeComment = async (c: Comment) => {
-    const { error } = await supabase.from('event_comments').delete().eq('id', c.id);
-    if (!error) setComments((prev) => prev.filter((x) => x.id !== c.id));
   };
 
   const invite = async () => {
@@ -200,37 +194,21 @@ const EventPage = () => {
             </section>
           )}
 
-          <section className="rounded-2xl border border-border bg-card p-6" aria-label="Conversation">
-            <div className="flex items-baseline justify-between mb-4">
-              <h2 className="font-display text-lg font-semibold">Conversation</h2>
-              <span className="text-sm text-muted-foreground">{comments.length === 1 ? '1 message' : `${comments.length} messages`}</span>
+          <section className="rounded-2xl border border-border bg-card overflow-hidden" aria-label="Conversation">
+            <div className="flex items-baseline justify-between px-5 pt-5">
+              <h2 className="font-display text-lg font-semibold">{live ? 'Live chat' : 'Conversation'}</h2>
+              {chatRoom && <Link to={`/chat/${chatRoom.slug}`} className="text-sm text-primary hover:underline">Open in chat</Link>}
             </div>
-            <div className="space-y-4 mb-4">
-              {!comments.length && <p className="text-sm text-muted-foreground">Ask a question or say you're looking forward to it.</p>}
-              {comments.map((c) => {
-                const p = people[c.user_id];
-                return (
-                  <div key={c.id} className="flex gap-3">
-                    <Avatar className="w-8 h-8"><AvatarImage src={p?.avatar ?? undefined} /><AvatarFallback className="text-xs">{initialsOf(p?.name ?? '?')}</AvatarFallback></Avatar>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm"><b>{p?.name ?? 'Member'}</b>{' '}
-                        <span className="text-muted-foreground">{new Date(c.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
-                      <p className="text-sm whitespace-pre-line break-words">{c.body}</p>
-                    </div>
-                    {(c.user_id === user?.id || isAdmin) && (
-                      <button className="text-muted-foreground hover:text-destructive self-start" aria-label="Delete message" onClick={() => removeComment(c)}>
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); post(); }}>
-              <Input value={draft} maxLength={1000} onChange={(e) => setDraft(e.target.value)} placeholder="Write something to the people going…" aria-label="Message" />
-              <Button type="submit" size="icon" aria-label="Send" disabled={!draft.trim()}><Send className="w-4 h-4" /></Button>
-            </form>
+            {chatRoom ? (
+              <ChatPanel room={chatRoom} lastReadAt={chatRead} onRead={() => { supabase.rpc('mark_chat_read', { _room_id: chatRoom.id }).then(() => undefined); }}
+                scrollClass={live ? 'h-[55vh]' : 'h-80'}
+                emptyText="Ask a question or say you're looking forward to it."
+                placeholder="Write to the people going… (type / for shortcuts)" />
+            ) : (
+              <p className="px-5 pb-5 pt-2 text-sm text-muted-foreground">
+                {event.team_id ? 'This session talks in its work group chat, which is for group members.' : 'The chat for this event is getting ready.'}
+              </p>
+            )}
           </section>
         </div>
 

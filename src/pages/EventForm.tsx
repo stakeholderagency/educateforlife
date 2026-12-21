@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import Navbar from '@/components/Navbar';
@@ -37,6 +37,8 @@ const EventForm = () => {
   const [saving, setSaving] = useState(false);
   const [original, setOriginal] = useState<EventRow | null>(null);
 
+  const [searchParams] = useSearchParams();
+  const teamParam = searchParams.get('team');
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState('townhall');
   const [description, setDescription] = useState('');
@@ -69,6 +71,8 @@ const EventForm = () => {
       setLedGroups(led);
       setAllGroups(groups ?? []);
       if (!host && led.length) { setKind('workgroup'); setWhere('group'); setTeamId(led[0].id); }
+      // From a work group's page: plan a session for that group.
+      if (!id && teamParam && led.some((g: Group) => g.id === teamParam)) { setKind('workgroup'); setWhere('group'); setTeamId(teamParam); }
 
       if (id) {
         const { data: e } = await supabase.from('community_events').select(EVENT_SELECT).eq('id', id).maybeSingle();
@@ -87,7 +91,7 @@ const EventForm = () => {
         setAllowed(Boolean(host) || led.length > 0);
       }
     })();
-  }, [user, id, isAdmin]);
+  }, [user, id, isAdmin, teamParam]);
 
   const hostOrAdmin = canHost || isAdmin;
   const kinds = hostOrAdmin ? EVENT_KINDS : EVENT_KINDS.filter((k) => k.value === 'workgroup');
