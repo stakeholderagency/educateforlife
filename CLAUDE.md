@@ -32,6 +32,7 @@ The members' home base (migration `20261220090000_activity_hub.sql`): Townhall b
 - **Recordings** = `community_recordings`, links added by admins (YouTube/Vimeo play inline via `lib/video-embed.ts`). Whereby recording is not wired up.
 - **Work groups** = `community_teams` with `kind = 'workgroup'`, visible to every member; `join_mode` open or request. All writes go through RPCs (`create_work_group`, `join_work_group`, `leave_work_group`, `decide_work_group_request`); `list_work_groups()` returns counts and the caller's role. Each group gets the existing team video room.
 - **Since your last visit** = `hub_visits` (not a profiles column, so `updated_at` stays meaningful) + `hub_since()`; the page reads the counts, then calls `mark_hub_visit()`.
+- **Announcements** = `hub_announcements` (migration `20261222090000_hub_announcements.sql`), top of the Hub's main column. Admins and event hosts (`can_host_events()`) post, pin, edit and remove their own; admins can change any. Optional link (https:// or an internal /path).
 - **Newest members** (`components/hub/NewMembers.tsx`) = the latest 6 onboarded members with a photo, from `public_profiles` by `created_at`. **From the Library** (`components/hub/LibraryShowcase.tsx`) = interviews first, then featured talks, from `data/library.ts` (shared with `/library`; add new videos there).
 - **Who is in the Townhall** comes from the shared chat presence channel: the Townhall page tracks `room: 'townhall'` while the member is in the call.
 
