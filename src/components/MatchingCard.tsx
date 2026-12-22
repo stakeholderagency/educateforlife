@@ -1,36 +1,25 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Sparkles, Sprout, Users } from 'lucide-react';
-import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
+import { useMatchingChoice } from '@/hooks/useMatchingChoice';
+import MatchingSwitch from '@/components/MatchingSwitch';
 import { helpWayLabel } from '@/lib/chat';
 
 /**
  * The member's own matching choice: opt in or out of being suggested to fellow members,
  * and a short summary of what matching uses (goals, skills to grow, how others can help).
- * Shown on the Dashboard and on your own profile.
+ * Shown on your own profile; the Hub's member card has the switch alone.
  */
 const MatchingCard = ({ className = '' }: { className?: string }) => {
-  const { user, profile, refreshProfile } = useAuth();
-  const [saving, setSaving] = useState(false);
+  const { user, profile } = useAuth();
+  const { on, saving, setChoice } = useMatchingChoice();
   if (!user || !profile) return null;
 
-  const on = !!profile.matching_opt_in;
   const answered = !!profile.welcome_answered_at;
   const goals = profile.goals ?? [];
   const growing = profile.growing_skills ?? [];
   const help = profile.help_ways ?? [];
-
-  const setChoice = async (next: boolean) => {
-    setSaving(true);
-    const { error } = await supabase.from('profiles').update({ matching_opt_in: next }).eq('user_id', user.id);
-    if (!error) await refreshProfile();
-    setSaving(false);
-    if (error) toast.error('Could not save your choice. Please try again.');
-    else toast.success(next ? 'You can now be suggested to fellow members.' : 'You will no longer be suggested to other members.');
-  };
 
   const Line = ({ label, items }: { label: string; items: string[] }) => (
     <p className="text-sm"><span className="text-muted-foreground">{label}: </span>
@@ -53,11 +42,7 @@ const MatchingCard = ({ className = '' }: { className?: string }) => {
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <span className={`text-sm font-semibold ${on ? 'text-primary' : 'text-muted-foreground'}`}>{on ? 'On' : 'Off'}</span>
-          <button type="button" role="switch" aria-checked={on} aria-label="Match me with fellow members" disabled={saving}
-            onClick={() => setChoice(!on)}
-            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors disabled:opacity-60 ${on ? 'bg-primary' : 'bg-muted'}`}>
-            <span className={`inline-block h-5 w-5 rounded-full bg-background shadow transition-transform ${on ? 'translate-x-6' : 'translate-x-1'}`} />
-          </button>
+          <MatchingSwitch on={on} saving={saving} onChange={setChoice} />
           {saving && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
         </div>
       </div>

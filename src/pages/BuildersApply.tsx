@@ -269,7 +269,7 @@ const BuildersApply = () => {
           {latest?.decision_message || 'Welcome to Builders. We will be in touch about forming your Crew.'}
         </p>
         <Button variant="hero" asChild>
-          <Link to="/dashboard">Go to your dashboard</Link>
+          <Link to="/hub">Go to the Hub</Link>
         </Button>
       </div>,
     );

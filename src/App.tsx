@@ -10,7 +10,7 @@ import ResetPassword from "./pages/ResetPassword";
 import ProfileSetup from "./pages/ProfileSetup";
 import Welcome from "./pages/Welcome";
 import WelcomeGuard from "./components/WelcomeGuard";
-import Dashboard from "./pages/Dashboard";
+import Me from "./pages/Me";
 import Hub from "./pages/Hub";
 import EventPage from "./pages/EventPage";
 import EventForm from "./pages/EventForm";
@@ -56,7 +56,8 @@ const App = () => (
           <WelcomeGuard />
           <Routes>
             <Route path="/" element={<Index />} />
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard" element={<Navigate to="/hub" replace />} />
+            <Route path="/me" element={<Me />} />
             <Route path="/hub" element={<Hub />} />
             <Route path="/events/new" element={<EventForm />} />
             <Route path="/events/:id" element={<EventPage />} />

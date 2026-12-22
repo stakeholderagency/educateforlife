@@ -371,6 +371,7 @@ const ProfileSetup = () => {
     if (emailChanged) {
       const { error } = await supabase.auth.updateUser(
         { email: newEmail },
+        // /dashboard forwards to the Hub; kept because Supabase only accepts redirect addresses on its list.
         { emailRedirectTo: `${window.location.origin}/dashboard` },
       );
       if (error) failed.push('new email address');
@@ -389,7 +390,7 @@ const ProfileSetup = () => {
     }
     if (legacyWelcome) {
       toast({ title: 'Welcome back!', description: 'Your Legacy account is active and your profile is updated.' });
-      navigate(profile?.welcome_answered_at ? '/dashboard' : '/welcome?from=legacy');
+      navigate(profile?.welcome_answered_at ? '/hub' : '/welcome?from=legacy');
       return;
     }
     if (isEditing) {
@@ -399,7 +400,7 @@ const ProfileSetup = () => {
     }
     toast({ title: 'Profile complete!', description: legacyId ? 'Your membership has been claimed. Welcome back!' : 'Welcome to the community.' });
     // A few Pathways questions next, so fellow members know how to help.
-    navigate(profile?.welcome_answered_at ? '/dashboard' : '/welcome');
+    navigate(profile?.welcome_answered_at ? '/hub' : '/welcome');
   };
 
   return (
@@ -427,7 +428,7 @@ const ProfileSetup = () => {
               variant="outline"
               onClick={() => {
                 toast({ title: 'Welcome back!', description: 'Your Legacy account is active with your existing details.' });
-                navigate(profile?.welcome_answered_at ? '/dashboard' : '/welcome?from=legacy');
+                navigate(profile?.welcome_answered_at ? '/hub' : '/welcome?from=legacy');
               }}
               disabled={saving}
             >

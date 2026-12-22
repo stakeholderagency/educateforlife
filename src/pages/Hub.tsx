@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, History, Video } from 'lucide-react';
+import { Video } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChatPresence } from '@/hooks/useChatPresence';
 import Navbar from '@/components/Navbar';
+import EventBar from '@/components/EventBar';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -14,12 +15,12 @@ import UpcomingEvents from '@/components/hub/UpcomingEvents';
 import Recordings, { type Recording } from '@/components/hub/Recordings';
 import WorkGroups from '@/components/hub/WorkGroups';
 import ForYou, { type ForYouLink } from '@/components/hub/ForYou';
+import MemberCard from '@/components/hub/MemberCard';
 import NewMembers from '@/components/hub/NewMembers';
 import Announcements from '@/components/hub/Announcements';
 import LibraryShowcase from '@/components/hub/LibraryShowcase';
 import { skills as skillCatalogue } from '@/data/skills';
 import { initialsOf, shortName, type HubEvent, type WorkGroup } from '@/lib/hub';
-import { statusLabels, type ApplicationStatus } from '@/lib/builders';
 
 type Since = { messages: number; members: number; recordings: number; events: number; work_groups: number };
 
@@ -46,8 +47,6 @@ const Hub = () => {
   const [canHost, setCanHost] = useState(false);
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [groups, setGroups] = useState<WorkGroup[]>([]);
-  const [application, setApplication] = useState<ApplicationStatus | null>(null);
-  const [openApplications, setOpenApplications] = useState(0);
   const [latestTopic, setLatestTopic] = useState<{ title: string; at: string } | null>(null);
 
   useEffect(() => {
@@ -127,24 +126,12 @@ const Hub = () => {
     loadRecordings();
     loadGroups();
     (async () => {
-      const [{ data: apps }, { data: topics }] = await Promise.all([
-        supabase.from('builder_applications').select('status').eq('user_id', user.id)
-          .order('submitted_at', { ascending: false }).limit(1),
-        supabase.from('library_topics').select('title, last_activity_at, created_at')
-          .order('last_activity_at', { ascending: false, nullsFirst: false }).limit(1),
-      ]);
-      setApplication(apps?.[0]?.status ?? null);
+      const { data: topics } = await supabase.from('library_topics').select('title, last_activity_at, created_at')
+        .order('last_activity_at', { ascending: false, nullsFirst: false }).limit(1);
       const t = topics?.[0];
       if (t) setLatestTopic({ title: t.title, at: t.last_activity_at ?? t.created_at });
     })();
   }, [user, loadEvents, loadRecordings, loadGroups]);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    supabase.from('builder_applications').select('id', { count: 'exact', head: true })
-      .in('status', ['submitted', 'in_review'])
-      .then(({ count }) => setOpenApplications(count ?? 0));
-  }, [isAdmin]);
 
   // Links like /hub#coming-up: scroll there once the page has drawn.
   const ready = !loading && !!profile;
@@ -163,21 +150,11 @@ const Hub = () => {
   const forYou = useMemo<ForYouLink[]>(() => {
     if (!profile) return [];
     const links: ForYouLink[] = [];
-    if (isAdmin && openApplications > 0) {
-      links.push({ to: '/admin/applications', title: `${plural(openApplications, 'Builders application', 'Builders applications')} to review`, why: 'Admin', warm: true });
-    }
     if (!profile.headline || !profile.avatar_url) {
       links.push({ to: '/profile/setup', title: 'Finish your profile', why: !profile.avatar_url ? 'Add a photo so members recognise you' : 'Add a headline about what you do', warm: true });
     }
     if (!profile.skills?.length) {
       links.push({ to: '/profile/setup', title: 'Add your skills to your profile', why: 'So work groups can find you', warm: true });
-    }
-    if (profile.membership_tier !== 'builders') {
-      if (application === 'submitted' || application === 'in_review') {
-        links.push({ to: '/builders/apply', title: 'Your Builders application', why: statusLabels[application] });
-      } else if (!application) {
-        links.push({ to: '/programs#builders', title: 'Build something with the community', why: 'About the Builders program' });
-      }
     }
     const mySkills = (profile.skills ?? []).map((s) => s.toLowerCase());
     const matched = skillCatalogue.filter((s) => mySkills.includes(s.name.toLowerCase())).slice(0, 2);
@@ -191,7 +168,7 @@ const Hub = () => {
       links.push({ to: '#groups', title: 'Find a work group', why: 'Work on something together' });
     }
     return links.slice(0, 6);
-  }, [profile, isAdmin, openApplications, application, latestTopic, lastVisit, groups]);
+  }, [profile, latestTopic, lastVisit, groups]);
 
   if (loading || !profile || !user) {
     return (
@@ -243,20 +220,22 @@ const Hub = () => {
             </div>
           </div>
 
+          <EventBar />
+
           {lastVisit !== undefined && (
-            <section aria-label="Since your last visit" className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-primary/35 bg-card px-5 py-4 mb-8">
+            <section aria-label="Since your last visit" className="flex flex-wrap items-center gap-x-5 gap-y-1 px-0.5 mb-8 text-sm">
               {lastVisit === null ? (
                 <span><strong className="font-display">Welcome to the Hub.</strong> <span className="text-muted-foreground">Come back any time: this bar shows what is new since your last visit.</span></span>
               ) : (
                 <>
-                  <strong className="font-display">
-                    Since your last visit ({new Date(lastVisit).toLocaleDateString([], { weekday: 'long' })})
-                  </strong>
+                  <span className="text-muted-foreground">
+                    Since your last visit ({new Date(lastVisit).toLocaleDateString([], { weekday: 'long' })}):
+                  </span>
                   {sinceItems.length ? sinceItems.map((s) => (
                     s.href.startsWith('#')
-                      ? <a key={s.text} href={s.href} className="text-sm text-foreground hover:text-primary">{s.text}</a>
-                      : <Link key={s.text} to={s.href} className="text-sm text-foreground hover:text-primary">{s.text}</Link>
-                  )) : <span className="text-sm text-muted-foreground">Quiet so far. Why not start a conversation?</span>}
+                      ? <a key={s.text} href={s.href} className="text-primary hover:underline">{s.text}</a>
+                      : <Link key={s.text} to={s.href} className="text-primary hover:underline">{s.text}</Link>
+                  )) : <span className="text-muted-foreground">Quiet so far. Why not start a conversation?</span>}
                 </>
               )}
             </section>
@@ -305,17 +284,10 @@ const Hub = () => {
             </div>
 
             <aside className="min-w-0 flex-[1_1_320px] space-y-7">
+              {/* Phones get this card on the Me tab instead. */}
+              <MemberCard className="hidden md:block" />
               <ForYou links={forYou} />
               <WorkGroups groups={groups} since={lastVisit ?? null} onChanged={() => { loadGroups(); loadEvents(); }} />
-              <section aria-label="Our history" className="rounded-2xl border border-border bg-card p-5">
-                <h2 className="font-display text-lg font-semibold flex items-center gap-2"><History className="w-4 h-4 text-primary" /> Our story so far</h2>
-                <p className="mt-1.5 mb-3 text-sm text-muted-foreground">
-                  From the first conversations in 2018 to today's community. See how we got here.
-                </p>
-                <Link to="/timeline" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-                  View the history timeline <ArrowRight className="w-4 h-4" />
-                </Link>
-              </section>
             </aside>
           </div>
         </motion.div>

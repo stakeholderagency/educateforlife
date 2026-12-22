@@ -28,6 +28,7 @@ Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern c
 
 The members' home base (migration `20261220090000_activity_hub.sql`): Townhall banner, the chat built in (`components/hub/HubChat.tsx`, latest 40 messages; /chat keeps the full history), Coming up, Townhall recordings, For you links, work groups.
 
+- **One home page**: the Dashboard was folded into the Hub; `/dashboard` redirects to `/hub`. `EventBar` (live or next community event) sits at the top. `components/hub/MemberCard.tsx` holds everything personal (profile, membership, matching switch, directory, history, admin review count): right column from `md` up, and the `/me` page behind the phone "Me" tab.
 - **Coming up** = `community_events` (+ `community_event_attendees` for "I'm going"). Admins add any activity from the Hub; work group leads add their own group's. No link = the Townhall (or the group's room).
 - **Recordings** = `community_recordings`, links added by admins (YouTube/Vimeo play inline via `lib/video-embed.ts`). Whereby recording is not wired up.
 - **Work groups** = `community_teams` with `kind = 'workgroup'`, visible to every member; `join_mode` open or request. All writes go through RPCs (`create_work_group`, `join_work_group`, `leave_work_group`, `decide_work_group_request`); `list_work_groups()` returns counts and the caller's role. Each group gets the existing team video room.

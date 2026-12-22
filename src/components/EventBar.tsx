@@ -7,7 +7,7 @@ import { eventWhen, isHappeningNow } from '@/lib/hub';
 type BarEvent = { id: string; title: string; starts_at: string; ends_at: string | null };
 
 /**
- * The bar at the top of the Dashboard: a community event that is on right now,
+ * The bar at the top of the Hub: a community event that is on right now,
  * otherwise the next one, otherwise nothing. Work group events are left out,
  * because the bar speaks to every member.
  */

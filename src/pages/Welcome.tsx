@@ -100,7 +100,7 @@ const Welcome = () => {
     if (error) { toast.error('Could not save your answers. Please try again.'); return; }
     await refreshProfile();
     toast.success(firstTime ? 'Thank you! Welcome to Pathways.' : 'Saved');
-    navigate(firstTime ? (optIn ? '/people' : '/hub') : '/dashboard');
+    navigate(firstTime ? (optIn ? '/people' : '/hub') : '/hub');
   };
 
   if (loading || !profile) return <div className="min-h-screen bg-background" />;
@@ -182,7 +182,7 @@ const Welcome = () => {
         </Question>
 
         <Question n={6} title="May we suggest you to fellow members?"
-          hint="If yes, members whose goals and skills fit yours may see you as a suggestion, always with the reasons why (for example “Can help you grow Storytelling”). We only use what you share on your profile, never your messages. You can change this on your Dashboard at any time.">
+          hint="If yes, members whose goals and skills fit yours may see you as a suggestion, always with the reasons why (for example “Can help you grow Storytelling”). We only use what you share on your profile, never your messages. You can change this in the Hub at any time.">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Chip on={optIn === true} onClick={() => setOptIn(true)}>Yes, match me with fellow members</Chip>
             <Chip on={optIn === false} onClick={() => setOptIn(false)}>Not now</Chip>
@@ -191,7 +191,7 @@ const Welcome = () => {
 
         <div className="flex flex-col-reverse items-center gap-3 pt-2 sm:flex-row sm:justify-between">
           {required ? <span /> : (
-            <Link to="/dashboard" className="text-sm text-muted-foreground hover:text-foreground">{firstTime ? 'Skip for now' : 'Cancel'}</Link>
+            <Link to="/hub" className="text-sm text-muted-foreground hover:text-foreground">{firstTime ? 'Skip for now' : 'Cancel'}</Link>
           )}
           <Button variant="hero" size="lg" onClick={save} disabled={saving}>
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {firstTime ? 'Save and continue' : 'Save'}
