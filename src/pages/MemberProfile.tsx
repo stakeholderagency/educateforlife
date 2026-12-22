@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isSafeUrl } from '@/lib/url-utils';
-import { useParams, Link } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import MemberEmailActivity from '@/components/MemberEmailActivity';
@@ -20,6 +20,8 @@ import { hereForLabel } from '@/lib/chat';
 import { shortName } from '@/lib/hub';
 import IntroVideoCard from '@/components/IntroVideoCard';
 import MatchingCard from '@/components/MatchingCard';
+import ConnectRequest from '@/components/ConnectRequest';
+import { rememberReturn } from '@/lib/returnTo';
 
 type MemberType = Enums<'member_type'>;
 type Profile = Tables<'profiles'>;
@@ -43,7 +45,9 @@ const typeLabels: Record<MemberType, string> = {
 
 const MemberProfile = () => {
   const { userId } = useParams();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, loading: authLoading } = useAuth();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [work, setWork] = useState<MemberWork[]>([]);
   const [interests, setInterests] = useState<MemberInterest[]>([]);
@@ -52,6 +56,13 @@ const MemberProfile = () => {
   const [isAdminOrMod, setIsAdminOrMod] = useState(false);
 
   const isOwnProfile = user?.id === userId;
+
+  // Profiles are for members: sign in first, then come back here (lib/returnTo).
+  useEffect(() => {
+    if (authLoading || user) return;
+    rememberReturn(pathname + search);
+    navigate('/auth', { replace: true });
+  }, [authLoading, user, pathname, search, navigate]);
 
   useEffect(() => {
     if (!userId) return;
@@ -89,7 +100,7 @@ const MemberProfile = () => {
     checkRole();
   }, [user]);
 
-  if (loading) {
+  if (loading || !user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="animate-pulse text-muted-foreground">Loading profile...</div>
@@ -116,6 +127,11 @@ const MemberProfile = () => {
         <Link to="/members" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground mb-6">
           <ArrowLeft className="w-4 h-4 mr-1" /> Back to Members
         </Link>
+
+        {!isOwnProfile && userId && (
+          <ConnectRequest fromUserId={userId} userId={user.id}
+            name={shortName(p.first_name, p.last_name, profile.display_name || profile.full_name)} />
+        )}
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
           <div className="bg-card border border-border rounded-xl p-8 glow-border mb-6">
