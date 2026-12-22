@@ -7,10 +7,13 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { motion } from 'framer-motion';
-import { Search, MapPin, Rocket, GraduationCap, Heart, Briefcase, Users, Mail } from 'lucide-react';
+import { Search, MapPin, Rocket, GraduationCap, Heart, Briefcase, Users, Mail, CheckSquare, Send, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import type { Enums } from '@/integrations/supabase/types';
 import Navbar from '@/components/Navbar';
 import LegacyInviteDialog from '@/components/LegacyInviteDialog';
+import BulkInviteDialog, { type BulkRecipient } from '@/components/BulkInviteDialog';
+import { emailStatusLabel, emailStatusTone } from '@/lib/memberEmails';
 
 type MemberType = Enums<'member_type'>;
 
@@ -63,6 +66,14 @@ const Members = () => {
   const [inviteFor, setInviteFor] = useState<string | null>(null);
   // Admin only: email status synced from Brevo (unsubscribes, bounces), per legacy member.
   const [emailBlock, setEmailBlock] = useState<Record<string, string>>({});
+  // Admin only: email address per legacy member, and the latest email we sent them (status from Brevo).
+  const [legacyEmail, setLegacyEmail] = useState<Record<string, string>>({});
+  const [lastEmail, setLastEmail] = useState<Record<string, { subject: string; sent_at: string; status: string }>>({});
+  // Admin only: pick members, then write one email to everyone selected.
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [inviteFilter, setInviteFilter] = useState<string>('all');
 
   useEffect(() => {
     if (!isAdmin) { setInvitedAt({}); return; }
@@ -92,6 +103,30 @@ const Members = () => {
         });
         setEmailBlock(map);
       });
+    // Admins can read legacy_members (RLS "Admins can manage legacy members"); 641+ rows, so page through.
+    (async () => {
+      const map: Record<string, string> = {};
+      for (let from = 0; ; from += 1000) {
+        const { data } = await supabase.from('legacy_members').select('id, email').range(from, from + 999);
+        ((data || []) as any[]).forEach((r) => { if (r.email && String(r.email).trim()) map[r.id] = String(r.email).trim(); });
+        if (!data || data.length < 1000) break;
+      }
+      setLegacyEmail(map);
+    })();
+    (async () => {
+      const map: Record<string, { subject: string; sent_at: string; status: string }> = {};
+      for (let from = 0; ; from += 1000) {
+        const { data } = await supabase
+          .from('member_emails' as any)
+          .select('legacy_member_id, subject, sent_at, status')
+          .not('legacy_member_id', 'is', null)
+          .order('sent_at', { ascending: false })
+          .range(from, from + 999);
+        ((data || []) as any[]).forEach((r) => { if (!map[r.legacy_member_id]) map[r.legacy_member_id] = r; });
+        if (!data || data.length < 1000) break;
+      }
+      setLastEmail(map);
+    })();
   }, [isAdmin]);
 
   useEffect(() => {
@@ -182,8 +217,32 @@ const Members = () => {
       (p.skills || []).some((s) => s.toLowerCase().includes(search.toLowerCase()));
     const matchesType = typeFilter === 'all' || (p.member_type && p.member_type.includes(typeFilter as MemberType));
     const matchesCountry = countryFilter === 'all' || p.location_country === countryFilter;
-    return matchesSearch && matchesType && matchesCountry;
+    const matchesInvite =
+      !isAdmin || inviteFilter === 'all' ||
+      (inviteFilter === 'not_invited' && p.is_legacy && !invitedAt[p.id] && !lastEmail[p.id] && !emailBlock[p.id]) ||
+      (inviteFilter === 'invited' && p.is_legacy && (!!invitedAt[p.id] || !!lastEmail[p.id]) && !emailBlock[p.id]) ||
+      (inviteFilter === 'problem' && p.is_legacy && (!!emailBlock[p.id] || ['hard_bounce', 'invalid_email', 'blocked', 'spam', 'soft_bounce'].includes(lastEmail[p.id]?.status))) ||
+      (inviteFilter === 'active' && p.is_active);
+    return matchesSearch && matchesType && matchesCountry && matchesInvite;
   });
+
+  // Who can get a Legacy invite: legacy rows with an email that has not unsubscribed or bounced.
+  const canInvite = (p: UnifiedMember) => p.is_legacy && !!legacyEmail[p.id] && !emailBlock[p.id];
+  const selectableShown = filtered.filter(canInvite);
+  const toggle = (id: string) => setSelected((s) => {
+    const next = new Set(s);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const bulkRecipients: BulkRecipient[] = members
+    .filter((p) => selected.has(p.id) && canInvite(p))
+    .map((p) => ({
+      id: p.id,
+      name: p.display_name || `${p.first_name || ''} ${p.last_name || ''}`.trim() || legacyEmail[p.id],
+      first_name: p.first_name,
+      email: legacyEmail[p.id],
+      invitedAt: invitedAt[p.id] || lastEmail[p.id]?.sent_at,
+    }));
 
   return (
     <div className="min-h-screen bg-background">
@@ -230,7 +289,56 @@ const Members = () => {
                 ))}
               </SelectContent>
             </Select>
+            {isAdmin && (
+              <Select value={inviteFilter} onValueChange={setInviteFilter}>
+                <SelectTrigger className="w-56">
+                  <SelectValue placeholder="Invite status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Any invite status</SelectItem>
+                  <SelectItem value="not_invited">Legacy, not invited yet</SelectItem>
+                  <SelectItem value="invited">Legacy, invited, not active</SelectItem>
+                  <SelectItem value="problem">Bounced, blocked or unsubscribed</SelectItem>
+                  <SelectItem value="active">Active on the platform</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
           </div>
+
+          {isAdmin && (
+            <div className="flex flex-wrap items-center gap-3 mb-6 -mt-4 text-sm">
+              {!selectMode ? (
+                <Button variant="outline" size="sm" onClick={() => setSelectMode(true)}>
+                  <CheckSquare className="w-4 h-4 mr-2" /> Select members to email
+                </Button>
+              ) : (
+                <>
+                  <span className="text-foreground font-medium">{selected.size} selected</span>
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() => setSelected((s) => new Set([...s, ...selectableShown.map((p) => p.id)]))}
+                  >
+                    Select all {selectableShown.length} shown
+                  </button>
+                  {selected.size > 0 && (
+                    <button type="button" className="text-muted-foreground hover:underline" onClick={() => setSelected(new Set())}>
+                      Clear
+                    </button>
+                  )}
+                  <Button variant="hero" size="sm" disabled={bulkRecipients.length === 0} onClick={() => setBulkOpen(true)}>
+                    <Send className="w-4 h-4 mr-2" /> Write email to {bulkRecipients.length}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => { setSelectMode(false); setSelected(new Set()); }}>
+                    <X className="w-4 h-4 mr-1" /> Done
+                  </Button>
+                  <span className="text-xs text-muted-foreground w-full">
+                    Only Legacy members who have not activated, with an email that has not bounced or unsubscribed, can be selected.
+                  </span>
+                </>
+              )}
+            </div>
+          )}
 
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -322,7 +430,29 @@ const Members = () => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: Math.min(i * 0.02, 0.5) }}
                   >
-                    {p.user_id ? (
+                    {selectMode ? (
+                      canInvite(p) ? (
+                        <div
+                          role="checkbox"
+                          tabIndex={0}
+                          aria-checked={selected.has(p.id)}
+                          onClick={() => toggle(p.id)}
+                          onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(p.id); } }}
+                          className={`relative block w-full text-left rounded-xl cursor-pointer ${selected.has(p.id) ? 'ring-2 ring-primary' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            readOnly
+                            tabIndex={-1}
+                            checked={selected.has(p.id)}
+                            className="absolute top-3 right-3 w-4 h-4 accent-primary pointer-events-none"
+                          />
+                          {cardContent}
+                        </div>
+                      ) : (
+                        <div className="opacity-50">{cardContent}</div>
+                      )
+                    ) : p.user_id ? (
                       <Link to={`/members/${p.user_id}`}>{cardContent}</Link>
                     ) : p.is_legacy ? (
                       <Link to={`/members/legacy/${p.id}`}>{cardContent}</Link>
@@ -339,16 +469,31 @@ const Members = () => {
                         )}
                       </p>
                     )}
-                    {isAdmin && p.is_legacy && !emailBlock[p.id] && (
+                    {isAdmin && p.is_legacy && !emailBlock[p.id] && (lastEmail[p.id] || invitedAt[p.id]) && (
+                      <p className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-xs px-1">
+                        <Mail className="w-3.5 h-3.5 text-muted-foreground" />
+                        <span className="text-muted-foreground">
+                          Invited {new Date(lastEmail[p.id]?.sent_at || invitedAt[p.id]).toLocaleDateString()}
+                        </span>
+                        {lastEmail[p.id] && (
+                          <span className={emailStatusTone(lastEmail[p.id].status)}>
+                            · {emailStatusLabel[lastEmail[p.id].status] ?? lastEmail[p.id].status}
+                          </span>
+                        )}
+                        {!selectMode && (
+                          <button type="button" onClick={() => setInviteFor(p.id)} className="text-primary hover:underline ml-1">
+                            Resend
+                          </button>
+                        )}
+                      </p>
+                    )}
+                    {isAdmin && p.is_legacy && !emailBlock[p.id] && !lastEmail[p.id] && !invitedAt[p.id] && !selectMode && (
                       <button
                         type="button"
                         onClick={() => setInviteFor(p.id)}
                         className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-primary hover:underline px-1"
                       >
-                        <Mail className="w-3.5 h-3.5" />
-                        {invitedAt[p.id]
-                          ? `Invited ${new Date(invitedAt[p.id]).toLocaleDateString()} · Resend invite`
-                          : 'Invite to activate Legacy account'}
+                        <Mail className="w-3.5 h-3.5" /> Invite to activate Legacy account
                       </button>
                     )}
                   </motion.div>
@@ -363,7 +508,22 @@ const Members = () => {
           legacyId={inviteFor}
           open={!!inviteFor}
           onOpenChange={(o) => { if (!o) setInviteFor(null); }}
-          onSent={(id, sentAt) => setInvitedAt((m) => ({ ...m, [id]: sentAt }))}
+          onSent={(id, sentAt) => {
+            setInvitedAt((m) => ({ ...m, [id]: sentAt }));
+            setLastEmail((m) => ({ ...m, [id]: { subject: '', sent_at: sentAt, status: 'sent' } }));
+          }}
+        />
+      )}
+      {isAdmin && (
+        <BulkInviteDialog
+          recipients={bulkRecipients}
+          open={bulkOpen}
+          onOpenChange={setBulkOpen}
+          onSent={(sent) => {
+            setInvitedAt((m) => ({ ...m, ...Object.fromEntries(sent.map((x) => [x.id, x.sentAt])) }));
+            setLastEmail((m) => ({ ...m, ...Object.fromEntries(sent.map((x) => [x.id, { subject: '', sent_at: x.sentAt, status: 'sent' }])) }));
+            setSelected((s) => { const next = new Set(s); sent.forEach((x) => next.delete(x.id)); return next; });
+          }}
         />
       )}
     </div>

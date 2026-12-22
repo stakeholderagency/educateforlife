@@ -3,6 +3,7 @@ import { isSafeUrl } from '@/lib/url-utils';
 import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import MemberEmailActivity from '@/components/MemberEmailActivity';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -41,7 +42,7 @@ const typeLabels: Record<MemberType, string> = {
 
 const MemberProfile = () => {
   const { userId } = useParams();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [work, setWork] = useState<MemberWork[]>([]);
   const [interests, setInterests] = useState<MemberInterest[]>([]);
@@ -312,6 +313,8 @@ const MemberProfile = () => {
                 </div>
               </div>
             )}
+
+            {isAdmin && userId && <MemberEmailActivity userId={userId} />}
           </div>
         </motion.div>
       </div>

@@ -2,8 +2,16 @@
 // personal link that activates their account on the new platform.
 //
 //   POST { action: "send", legacy_member_id, subject, body }        admin only
-//        body is plain text; {{activation_link}} marks where the link goes.
+//        body is plain text; {{activation_link}} marks where the link goes and
+//        {{first_name}} becomes the member's first name.
 //        200 { ok, invitation_id, sent_at }
+//   POST { action: "send_bulk", legacy_member_ids[<=25], subject, body, batch_id?, total_count? }  admin only
+//        One personal invite each. The first call creates an email_batches row; pass its
+//        batch_id on the following calls. Skips unsubscribed, spam-reported and bounced addresses,
+//        and stops at DAILY_LIMIT invites a day (Brevo free plan: 300 emails a day).
+//        200 { ok, batch_id, results: [{ legacy_member_id, result: sent | skipped | failed, message? }] }
+//   POST { action: "send_test", subject, body }                      admin only
+//        Sends the email to the admin's own address with links that do not work. Not recorded.
 //   POST { action: "lookup", token }                                 public
 //        200 { status: valid | expired | revoked | activated | invalid, first_name? }
 //   POST { action: "activate", token }                               public
@@ -25,6 +33,7 @@
 // The first send also makes sure the attributes, the list and the webhooks that feed
 // brevo-webhook exist. A Brevo sync failure never blocks an invite or an activation;
 // it is noted in email_contacts.brevo_sync_error.
+// Every invite is also logged in member_emails (subject, sent time, delivery status from brevo-webhook).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -39,6 +48,9 @@ const fail = (status: number, code: string, error: string) => json(status, { err
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const LINK_MARK = "{{activation_link}}";
+const NAME_MARK = "{{first_name}}";
+// Invites per day (UTC). Brevo free plan: 300 emails a day in total. Override with BULK_DAILY_LIMIT.
+const DAILY_LIMIT = Number(Deno.env.get("BULK_DAILY_LIMIT") ?? 250);
 
 const b64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -164,6 +176,119 @@ function toHtml(body: string, link: string, declineLink: string) {
     `</div></body></html>`;
 }
 
+const siteUrl = () => (Deno.env.get("SITE_URL") ?? "https://www.educatefor.life").replace(/\/$/, "");
+
+// {{first_name}} in the admin's text becomes each member's first name.
+const personalise = (body: string, firstName: string | null) =>
+  body.replaceAll(NAME_MARK, (firstName ?? "").trim() || "friend");
+
+async function sendEmail(o: {
+  to: string; name: string | null; subject: string; body: string; link: string; declineLink: string; tags: string[];
+}): Promise<{ ok: true; messageId: string | null } | { ok: false; error: string }> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 15_000);
+  let res: Response;
+  try {
+    res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": Deno.env.get("BREVO_API_KEY") ?? "", "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        sender: {
+          email: Deno.env.get("BREVO_SENDER_EMAIL") ?? "lars@educatefor.life",
+          name: Deno.env.get("BREVO_SENDER_NAME") ?? "Educatefor.Life",
+        },
+        to: [{ email: o.to, ...(o.name ? { name: o.name } : {}) }],
+        subject: o.subject,
+        htmlContent: toHtml(o.body, o.link, o.declineLink),
+        textContent: `${o.body.replaceAll(LINK_MARK, o.link)}\n\n--\nNot interested? Decline this invitation: ${o.declineLink}`,
+        tags: o.tags,
+      }),
+      signal: ctl.signal,
+    });
+  } catch {
+    return { ok: false, error: "Could not reach Brevo" };
+  } finally {
+    clearTimeout(t);
+  }
+  if (!res.ok) {
+    let detail = "";
+    try { detail = String((await res.json())?.message ?? ""); } catch { /* ignore */ }
+    return { ok: false, error: `Brevo refused the email (${res.status})${detail ? `: ${detail}` : ""}` };
+  }
+  let messageId: string | null = null;
+  try { messageId = (await res.json())?.messageId ?? null; } catch { /* ignore */ }
+  return { ok: true, messageId };
+}
+
+type InviteResult =
+  | { result: "sent"; invitation_id: string; sent_at: string }
+  | { result: "not_sent"; http: number; code: string; message: string };
+
+// Sends one personal Legacy invite and records it (invitation, activity log, Brevo contact).
+// deno-lint-ignore no-explicit-any
+async function sendInvite(db: any, adminId: string, legacyId: string, subject: string, bodyTemplate: string, batchId: string | null): Promise<InviteResult> {
+  const no = (http: number, code: string, message: string): InviteResult => ({ result: "not_sent", http, code, message });
+
+  const { data: l } = await db.from("legacy_members")
+    .select("id, email, first_name, last_name, display_name").eq("id", legacyId).maybeSingle();
+  if (!l) return no(404, "not_found", "Legacy member not found (maybe already activated or declined)");
+  if (!l.email) return no(400, "no_email", "This legacy member has no email address");
+  const name = l.display_name || [l.first_name, l.last_name].filter(Boolean).join(" ") || null;
+  const email = String(l.email).trim().toLowerCase();
+
+  const { data: status } = await db.from("email_contacts")
+    .select("unsubscribed_at, hard_bounced_at, spam_reported_at").eq("email", email).maybeSingle();
+  if (status?.unsubscribed_at || status?.spam_reported_at) {
+    return no(409, "unsubscribed", "This member has unsubscribed from our emails");
+  }
+  // A single resend is allowed after a bounce (the admin may have fixed the address); bulk skips it.
+  if (status?.hard_bounced_at && batchId) return no(409, "bounced", "This email address bounced before");
+
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const site = siteUrl();
+  const link = `${site}/legacy/activate?token=${token}`;
+  const declineLink = `${site}/legacy/decline?token=${token}`;
+  const body = personalise(bodyTemplate, l.first_name);
+
+  const { data: inv, error: insErr } = await db.from("legacy_invitations").insert({
+    legacy_member_id: l.id, email: l.email, member_name: name,
+    token_hash: await sha256(token), subject, body, sent_by: adminId,
+  }).select("id, sent_at").single();
+  if (insErr || !inv) return no(500, "db_error", "Could not record the invitation");
+
+  const sent = await sendEmail({ to: l.email, name, subject, body, link, declineLink, tags: ["legacy-invite"] });
+  if (!sent.ok) {
+    await db.from("legacy_invitations").delete().eq("id", inv.id);
+    return no(502, "brevo_error", sent.error);
+  }
+
+  // The newest invite is the only one that works.
+  await db.from("legacy_invitations").update({ brevo_message_id: sent.messageId }).eq("id", inv.id);
+  await db.from("legacy_invitations").update({ revoked_at: new Date().toISOString() })
+    .eq("legacy_member_id", l.id).neq("id", inv.id).is("accepted_at", null).is("revoked_at", null);
+
+  await db.from("member_emails").insert({
+    batch_id: batchId, kind: "legacy_invite", email, member_name: name, legacy_member_id: l.id,
+    invitation_id: inv.id, subject, sent_at: inv.sent_at, sent_by: adminId,
+    brevo_message_id: sent.messageId, status: "sent", status_at: inv.sent_at,
+  });
+
+  await db.from("email_contacts").upsert({
+    email, legacy_member_id: l.id, legacy_status: "invited", invited_at: inv.sent_at,
+    last_event: "sent", last_event_at: inv.sent_at,
+  }, { onConflict: "email" });
+  await syncContact(db, email, {
+    ...(l.first_name ? { FIRSTNAME: l.first_name } : {}),
+    ...(l.last_name ? { LASTNAME: l.last_name } : {}),
+    LEGACY_STATUS: "invited",
+    LEGACY_INVITED_AT: inv.sent_at,
+    ACTIVATION_LINK: link,
+    DECLINE_LINK: declineLink,
+  }, true);
+
+  return { result: "sent", invitation_id: inv.id, sent_at: inv.sent_at };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return fail(405, "bad_request", "POST only");
@@ -175,8 +300,8 @@ Deno.serve(async (req) => {
   const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const action = input.action;
 
-  // ---- send (admin) --------------------------------------------------------
-  if (action === "send") {
+  // ---- admin actions: send / send_bulk / send_test --------------------------
+  if (action === "send" || action === "send_bulk" || action === "send_test") {
     const caller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     });
@@ -185,96 +310,77 @@ Deno.serve(async (req) => {
     if (!adminId) return fail(401, "not_authenticated", "Sign in first");
     const { data: role } = await db.from("user_roles").select("role").eq("user_id", adminId).eq("role", "admin").maybeSingle();
     if (!role) return fail(403, "forbidden", "Admins only");
+    if (!Deno.env.get("BREVO_API_KEY")) return fail(500, "not_configured", "Brevo is not configured");
 
-    const legacyId = String(input.legacy_member_id ?? "");
     const subject = String(input.subject ?? "").trim();
     let body = String(input.body ?? "").replace(/\r\n/g, "\n");
-    if (!UUID.test(legacyId)) return fail(400, "bad_request", "legacy_member_id must be a uuid");
     if (subject.length < 3 || subject.length > 200) return fail(400, "bad_request", "Subject must be 3-200 characters");
     if (body.trim().length < 10 || body.length > 10_000) return fail(400, "bad_request", "Message must be 10-10000 characters");
     if (!body.includes(LINK_MARK)) body = `${body.trimEnd()}\n\n${LINK_MARK}`;
 
-    const apiKey = Deno.env.get("BREVO_API_KEY");
-    if (!apiKey) return fail(500, "not_configured", "Brevo is not configured");
-
-    const { data: l } = await db.from("legacy_members")
-      .select("id, email, first_name, last_name, display_name").eq("id", legacyId).maybeSingle();
-    if (!l) return fail(404, "not_found", "Legacy member not found (maybe already activated)");
-    if (!l.email) return fail(400, "no_email", "This legacy member has no email address");
-    const name = l.display_name || [l.first_name, l.last_name].filter(Boolean).join(" ") || null;
-    const email = String(l.email).trim().toLowerCase();
-
-    const { data: status } = await db.from("email_contacts")
-      .select("unsubscribed_at, hard_bounced_at, spam_reported_at").eq("email", email).maybeSingle();
-    if (status?.unsubscribed_at || status?.spam_reported_at) {
-      return fail(409, "unsubscribed", "This member has unsubscribed from our emails, so no invite was sent");
-    }
-
-    const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
-    const site = (Deno.env.get("SITE_URL") ?? "https://www.educatefor.life").replace(/\/$/, "");
-    const link = `${site}/legacy/activate?token=${token}`;
-    const declineLink = `${site}/legacy/decline?token=${token}`;
-
-    const { data: inv, error: insErr } = await db.from("legacy_invitations").insert({
-      legacy_member_id: l.id, email: l.email, member_name: name,
-      token_hash: await sha256(token), subject, body, sent_by: adminId,
-    }).select("id, sent_at").single();
-    if (insErr || !inv) return fail(500, "db_error", "Could not record the invitation");
-
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 15_000);
-    let res: Response;
-    try {
-      res = await fetch("https://api.brevo.com/v3/smtp/email", {
-        method: "POST",
-        headers: { "api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          sender: {
-            email: Deno.env.get("BREVO_SENDER_EMAIL") ?? "lars@educatefor.life",
-            name: Deno.env.get("BREVO_SENDER_NAME") ?? "Educatefor.Life",
-          },
-          to: [{ email: l.email, ...(name ? { name } : {}) }],
-          subject,
-          htmlContent: toHtml(body, link, declineLink),
-          textContent: `${body.replaceAll(LINK_MARK, link)}\n\n--\nNot interested? Decline this invitation: ${declineLink}`,
-          tags: ["legacy-invite"],
-        }),
-        signal: ctl.signal,
+    if (action === "send_test") {
+      // Goes to the admin's own address. Links point nowhere, and nothing is recorded.
+      const to = u!.user!.email;
+      if (!to) return fail(400, "no_email", "Your admin account has no email address");
+      const { data: p } = await db.from("profiles").select("first_name").eq("user_id", adminId).maybeSingle();
+      const site = siteUrl();
+      const r = await sendEmail({
+        to, name: null, subject: `[Test] ${subject}`,
+        body: personalise(body, p?.first_name ?? null),
+        link: `${site}/legacy/activate?token=test-link-does-not-work`,
+        declineLink: `${site}/legacy/decline?token=test-link-does-not-work`,
+        tags: ["legacy-invite-test"],
       });
-    } catch {
-      await db.from("legacy_invitations").delete().eq("id", inv.id);
-      return fail(502, "brevo_error", "Could not reach Brevo");
-    } finally {
-      clearTimeout(t);
+      if (!r.ok) return fail(502, "brevo_error", r.error);
+      return json(200, { ok: true, sent_to: to });
     }
-    if (!res.ok) {
-      await db.from("legacy_invitations").delete().eq("id", inv.id);
-      let detail = "";
-      try { detail = String((await res.json())?.message ?? ""); } catch { /* ignore */ }
-      return fail(502, "brevo_error", `Brevo refused the email (${res.status})${detail ? `: ${detail}` : ""}`);
+
+    if (action === "send") {
+      const legacyId = String(input.legacy_member_id ?? "");
+      if (!UUID.test(legacyId)) return fail(400, "bad_request", "legacy_member_id must be a uuid");
+      const r = await sendInvite(db, adminId, legacyId, subject, body, null);
+      if (r.result === "sent") return json(200, { ok: true, invitation_id: r.invitation_id, sent_at: r.sent_at });
+      return fail(r.http, r.code, r.message);
     }
-    let messageId: string | null = null;
-    try { messageId = (await res.json())?.messageId ?? null; } catch { /* ignore */ }
 
-    // The newest invite is the only one that works.
-    await db.from("legacy_invitations").update({ brevo_message_id: messageId }).eq("id", inv.id);
-    await db.from("legacy_invitations").update({ revoked_at: new Date().toISOString() })
-      .eq("legacy_member_id", l.id).neq("id", inv.id).is("accepted_at", null).is("revoked_at", null);
+    // send_bulk: up to 25 members per call; the browser sends a big selection in chunks.
+    const ids = Array.isArray(input.legacy_member_ids) ? input.legacy_member_ids.map(String) : [];
+    if (ids.length === 0 || ids.length > 25 || ids.some((id) => !UUID.test(id))) {
+      return fail(400, "bad_request", "legacy_member_ids must be 1-25 uuids");
+    }
+    let batchId = input.batch_id ? String(input.batch_id) : null;
+    if (batchId) {
+      if (!UUID.test(batchId)) return fail(400, "bad_request", "batch_id must be a uuid");
+      const { data: b } = await db.from("email_batches").select("id").eq("id", batchId).maybeSingle();
+      if (!b) return fail(404, "not_found", "Batch not found");
+    } else {
+      const total = Math.max(ids.length, Math.min(Number(input.total_count) || ids.length, 5000));
+      const { data: b, error } = await db.from("email_batches").insert({
+        kind: "legacy_invite", subject, body, sent_by: adminId, recipient_count: total,
+      }).select("id").single();
+      if (error || !b) return fail(500, "db_error", "Could not record the batch");
+      batchId = b.id;
+    }
 
-    await db.from("email_contacts").upsert({
-      email, legacy_member_id: l.id, legacy_status: "invited", invited_at: inv.sent_at,
-      last_event: "sent", last_event_at: inv.sent_at,
-    }, { onConflict: "email" });
-    await syncContact(db, email, {
-      ...(l.first_name ? { FIRSTNAME: l.first_name } : {}),
-      ...(l.last_name ? { LASTNAME: l.last_name } : {}),
-      LEGACY_STATUS: "invited",
-      LEGACY_INVITED_AT: inv.sent_at,
-      ACTIVATION_LINK: link,
-      DECLINE_LINK: declineLink,
-    }, true);
+    // Brevo's free plan sends 300 emails a day; keep some room for the site's other emails.
+    const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
+    const { count: sentToday } = await db.from("member_emails")
+      .select("id", { count: "exact", head: true }).gte("sent_at", dayStart.toISOString());
+    let room = DAILY_LIMIT - (sentToday ?? 0);
 
-    return json(200, { ok: true, invitation_id: inv.id, sent_at: inv.sent_at });
+    const results: Record<string, unknown>[] = [];
+    for (const id of ids) {
+      if (room <= 0) {
+        results.push({ legacy_member_id: id, result: "skipped", code: "daily_limit", message: `Today's limit of ${DAILY_LIMIT} invites is reached` });
+        continue;
+      }
+      const r = await sendInvite(db, adminId, id, subject, body, batchId);
+      if (r.result === "sent") room--;
+      results.push(r.result === "sent"
+        ? { legacy_member_id: id, result: "sent", sent_at: r.sent_at }
+        : { legacy_member_id: id, result: r.http === 502 || r.http === 500 ? "failed" : "skipped", code: r.code, message: r.message });
+    }
+    return json(200, { ok: true, batch_id: batchId, results });
   }
 
   // ---- lookup / activate (public, by token) --------------------------------
@@ -343,6 +449,7 @@ Deno.serve(async (req) => {
   await db.from("email_contacts").upsert({
     email, user_id: link.user.id, legacy_status: "activated", activated_at: activatedAt,
   }, { onConflict: "email" });
+  await db.from("member_emails").update({ user_id: link.user.id }).eq("email", email).is("user_id", null);
   await syncContact(db, email, { LEGACY_STATUS: "activated", LEGACY_ACTIVATED_AT: activatedAt, ACTIVATION_LINK: "", DECLINE_LINK: "" }, false);
 
   return json(200, { status: "activated_now", email: inv.email, token_hash: link.properties.hashed_token });
