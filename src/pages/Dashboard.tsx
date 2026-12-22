@@ -6,6 +6,7 @@ import { Users, BookOpen, Calendar, ArrowRight, Video, Compass, Hammer, Clipboar
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import Navbar from '@/components/Navbar';
+import EventBar from '@/components/EventBar';
 import { supabase } from '@/integrations/supabase/client';
 import { statusLabels, type ApplicationStatus } from '@/lib/builders';
 import MatchingCard from '@/components/MatchingCard';
@@ -94,19 +95,7 @@ const Dashboard = () => {
             </p>
           </div>
 
-          {/* The Hub: where members go for everything happening right now */}
-          <Link
-            to="/hub"
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-primary/45 bg-primary/10 px-5 py-4 mb-6 hover:border-primary transition-colors"
-          >
-            <span className="h-2.5 w-2.5 rounded-full bg-primary animate-pulse motion-reduce:animate-none" />
-            <span className="flex-[1_1_280px] text-foreground">
-              <b>Happening now:</b> the Townhall, live chat, upcoming activities and work groups, all in the Hub.
-            </span>
-            <span className="inline-flex items-center gap-1 font-semibold text-primary">
-              Go to the Hub <ArrowRight className="w-4 h-4" />
-            </span>
-          </Link>
+          <EventBar />
 
           {/* Quick Actions */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
