@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { sayHiOpener } from '@/lib/chat';
+import { connectErrorText, sayHiOpener } from '@/lib/chat';
 import ReasonChips from './ReasonChips';
 
 /**
@@ -39,11 +39,10 @@ const CommonGround = ({ userId, name, children, opener = false }: {
   const connect = async () => {
     setBusy(true);
     const { data, error } = await supabase.rpc('send_chat_invite', {
-      _kind: 'connect', _to: userId, _reasons: (reasons ?? []).filter((r) => !r.startsWith('Active')).slice(0, 3), _note: null,
+      _kind: 'connect', _to: userId, _team_id: null, _reasons: (reasons ?? []).filter((r) => !r.startsWith('Active')).slice(0, 3), _note: null,
     });
     setBusy(false);
-    if (error) return toast.error(/already connected/.test(error.message) ? `You are already connected with ${first}.`
-      : /already invited/.test(error.message) ? 'There is already an invitation waiting.' : 'Could not send the invitation.');
+    if (error) return toast.error(connectErrorText(error.message, first));
     toast.success(`Invitation sent. ${first} decides whether to connect.`);
     navigate(`/chat/${data}`);
   };
