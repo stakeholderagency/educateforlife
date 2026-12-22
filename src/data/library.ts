@@ -8,6 +8,7 @@ export interface Video {
   title: string;
   description: string;
   duration: string;
+  /** Year the video was published on YouTube (not the year of the event). */
   date: string;
   category: VideoCategory;
   featured?: boolean;
@@ -22,7 +23,7 @@ export const videos: Video[] = [
     title: "Interview with Dr. Pinnaree Tea-makorn: Scenarios for AI in Community Driven Education",
     description: "An in-depth conversation exploring how AI can shape community-driven education models and what scenarios we should prepare for.",
     duration: "1:04:46",
-    date: "2024",
+    date: "2025",
     category: "interview",
     featured: true,
   },
@@ -32,7 +33,7 @@ export const videos: Video[] = [
     title: "The Case Against Death",
     description: "A thought-provoking discussion on longevity, mortality, and the philosophical implications for education and lifelong learning.",
     duration: "1:32:23",
-    date: "2024",
+    date: "2025",
     category: "presentation",
     featured: true,
   },
@@ -42,7 +43,7 @@ export const videos: Video[] = [
     title: "XR & VR Use Cases in Education",
     description: "Presented at the 2025 EducateforLife commUnity kickoff — exploring immersive technologies and their potential in learning environments.",
     duration: "26:24",
-    date: "2024",
+    date: "2025",
     category: "presentation",
   },
   {
@@ -51,7 +52,7 @@ export const videos: Video[] = [
     title: "How to Create and Grow a Virtual Community-of-Practice (VCoP)",
     description: "A deep dive into the Educatefor.Life case study — lessons learned in building and sustaining a virtual community of practice.",
     duration: "23:19",
-    date: "2024",
+    date: "2025",
     category: "presentation",
   },
   {
@@ -60,7 +61,7 @@ export const videos: Video[] = [
     title: "Meet San José de Las Vegas and the MDE Challenge",
     description: "Discover the MDE Challenge initiative presented at the EducateforLife 2025 Kickoff event.",
     duration: "13:03",
-    date: "2024",
+    date: "2025",
     category: "sprint",
   },
   {
@@ -69,7 +70,7 @@ export const videos: Video[] = [
     title: "The EdTech Blues",
     description: "A creative musical take on the challenges and joys of educational technology — community storytelling at its finest.",
     duration: "3:20",
-    date: "2024",
+    date: "2025",
     category: "creative",
   },
   {
@@ -78,7 +79,7 @@ export const videos: Video[] = [
     title: "Welcome to the EducateforLife Sprint",
     description: "Introduction to the EducateforLife Sprint — a $100k innovation & transformation sprint open to all community members.",
     duration: "1:09",
-    date: "2018",
+    date: "2019",
     category: "sprint",
   },
   {
@@ -87,7 +88,7 @@ export const videos: Video[] = [
     title: "Intro to the Educatefor.Life Community, 8 June 2023",
     description: "A look back at how the community introduced itself in June 2023, and a chance to see how straight the path has been since.",
     duration: "42:04",
-    date: "2023",
+    date: "2026",
     category: "presentation",
   },
   {
@@ -231,7 +232,7 @@ export const videos: Video[] = [
     title: "A Healthy Planet Managed by Empowered Kids: How Planet Pilots Are Born (Campus Party)",
     description: "The live global online show from 8 July 2020, part of the Campus Party Digital Edition in the Netherlands.",
     duration: "39:44",
-    date: "2020",
+    date: "2024",
     category: "presentation",
   },
   {
@@ -384,7 +385,7 @@ export const videos: Video[] = [
     title: "A New Agile Voice Story, and Why Education Will Not Deliver on the UN SDGs",
     description: "Lars Lin presents at the eXperience Agile 2021 conference.",
     duration: "17:11",
-    date: "2021",
+    date: "2022",
     category: "presentation",
   },
   {
@@ -681,7 +682,7 @@ export const videos: Video[] = [
     title: "The Launch Workshop of the 2019 Sprint in 8000x Speed",
     description: "The closing workshop of the 2019 Sprint, sped up to just over two minutes.",
     duration: "2:14",
-    date: "2019",
+    date: "2020",
     category: "sprint",
   },
   {
@@ -690,7 +691,7 @@ export const videos: Video[] = [
     title: "UPB Case from the EducateforLife 2019 Sprint",
     description: "Meet Universidad Pontificia Bolivariana, sponsor of and participant in the 2019 Sprint to design the future of education.",
     duration: "14:42",
-    date: "2019",
+    date: "2020",
     category: "sprint",
   },
   {
@@ -845,7 +846,7 @@ export const videos: Video[] = [
     title: "Raya Bidshahri Presents at the Educatefor.Life Community Call",
     description: "Raya Bidshahri, advisor to the Sprint teams, introduces Awecademy at the intro call of 18 December 2018.",
     duration: "20:40",
-    date: "2018",
+    date: "2019",
     category: "presentation",
   },
   {
