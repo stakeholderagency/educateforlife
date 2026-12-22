@@ -157,9 +157,10 @@ const Announcements = ({ userId, canPost, isAdmin, since }: {
             <span className="font-display font-semibold leading-snug">{latest.title}</span>
             <span className="text-xs text-muted-foreground">{postedOn(latest.created_at)}</span>
           </span>
-          <span className="mt-1 block line-clamp-2 whitespace-pre-line text-sm text-foreground/80">{latest.body}</span>
+          {/* No `block` here: it would override line-clamp's display and show the whole text. */}
+          <span className="mt-1 line-clamp-6 whitespace-pre-line text-sm text-foreground/80">{latest.body}</span>
           <span className="mt-1.5 inline-flex items-center gap-1 text-sm font-medium text-primary">
-            {items.length > 1 ? `Read all ${items.length} announcements` : 'Read more'} <ChevronDown className="w-4 h-4" />
+            Read more <ChevronDown className="w-4 h-4" />
           </span>
         </button>
       )}
