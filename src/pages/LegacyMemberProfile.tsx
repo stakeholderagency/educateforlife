@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import Navbar from '@/components/Navbar';
 import InviteToConnectDialog from '@/components/InviteToConnectDialog';
+import MemberEmailActivity from '@/components/MemberEmailActivity';
 import type { Enums } from '@/integrations/supabase/types';
 
 type MemberType = Enums<'member_type'>;
@@ -149,6 +150,7 @@ const LegacyMemberProfile = () => {
               </div>
             )}
           </div>
+          {isAdmin && <MemberEmailActivity legacyId={legacy.id} />}
         </motion.div>
       </div>
     </div>
