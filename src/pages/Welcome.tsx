@@ -137,7 +137,8 @@ const Welcome = () => {
         </Question>
 
         <Question n={2} title="What are you working to achieve?" hint="One to three goals for the next year or so, in your own words.">
-          <TagField id="w-goals" label="My goals" max={6} value={goals} onChange={setGoals} placeholder="e.g. Become a confident facilitator" />
+          <TagField id="w-goals" label="My goals" max={6} maxChars={120} showCount value={goals} onChange={setGoals}
+            placeholder="e.g. Become a confident facilitator who runs learning circles for young people" />
         </Question>
 
         <Question n={3} title={`Which skills do you want to grow? (up to ${MAX_GROW})`} hint="From the Pathways skills. Members who know them can offer help, and others growing the same skill can learn with you.">
@@ -182,7 +183,7 @@ const Welcome = () => {
         </Question>
 
         <Question n={6} title="May we suggest you to fellow members?"
-          hint="If yes, members whose goals and skills fit yours may see you as a suggestion, always with the reasons why (for example “Can help you grow Storytelling”). We only use what you share on your profile, never your messages. You can change this in the Hub at any time.">
+          hint="If yes, members whose goals and skills fit yours may see you as a suggestion, always with the reasons why (for example “Can help you grow Storytelling”). Fellow members only ever see your first name and the first letter of your last name (for example “Anna K.”), in suggestions, chat and the member directory. We only use what you share on your profile, never your messages. You can change this in the Hub at any time.">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Chip on={optIn === true} onClick={() => setOptIn(true)}>Yes, match me with fellow members</Chip>
             <Chip on={optIn === false} onClick={() => setOptIn(false)}>Not now</Chip>
