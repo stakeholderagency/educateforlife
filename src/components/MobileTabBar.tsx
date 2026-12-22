@@ -9,7 +9,7 @@ const TABS = [
   { to: '/chat', label: 'Chat', icon: MessagesSquare },
   { to: '/people', label: 'People', icon: Users },
   { to: '/townhall', label: 'Townhall', icon: Video },
-  { to: '/dashboard', label: 'Me', icon: UserRound },
+  { to: '/me', label: 'Me', icon: UserRound },
 ] as const;
 
 /**

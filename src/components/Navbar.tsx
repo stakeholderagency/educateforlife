@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Menu, X, LogOut, User, Users, ChevronDown, Shield, LayoutDashboard } from "lucide-react";
+import { Menu, X, LogOut, User, Users, ChevronDown, Shield, CircleUser } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -87,14 +87,6 @@ const Navbar = () => {
               <Shield className="w-4 h-4" /> Admin
             </Link>
           )}
-          {user && (
-            <Link
-              to="/dashboard"
-              className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors duration-200"
-            >
-              <LayoutDashboard className="w-4 h-4" /> Dashboard
-            </Link>
-          )}
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -106,9 +98,9 @@ const Navbar = () => {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem asChild>
-                  <Link to="/dashboard" className="flex items-center gap-2">
-                    <LayoutDashboard className="w-4 h-4" /> My Dashboard
+                <DropdownMenuItem asChild className="lg:hidden">
+                  <Link to="/me" className="flex items-center gap-2">
+                    <CircleUser className="w-4 h-4" /> My page
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -186,8 +178,8 @@ const Navbar = () => {
               )}
               {user ? (
                 <>
-                  <Link to="/dashboard" className="flex items-center gap-2 text-base font-medium text-muted-foreground hover:text-foreground" onClick={() => setOpen(false)}>
-                    <LayoutDashboard className="w-4 h-4" /> My Dashboard
+                  <Link to="/me" className="flex items-center gap-2 text-base font-medium text-muted-foreground hover:text-foreground" onClick={() => setOpen(false)}>
+                    <CircleUser className="w-4 h-4" /> My page
                   </Link>
                   <Link to={`/members/${user.id}`} className="text-base font-medium text-muted-foreground hover:text-foreground" onClick={() => setOpen(false)}>
                     My Profile
