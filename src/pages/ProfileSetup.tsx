@@ -719,7 +719,7 @@ const ProfileSetup = () => {
                         })}
                       </div>
                     </fieldset>
-                    <TagField id="pf-goals" label="My personal goals" max={6} value={goals} onChange={setGoals}
+                    <TagField id="pf-goals" label="My personal goals" max={6} maxChars={120} showCount value={goals} onChange={setGoals}
                       placeholder="e.g. Start a learning circle" hint="What you want to achieve in the next year or so." />
                     <TagField id="pf-offers" label="What I can offer others" max={8} value={offers} onChange={setOffers}
                       placeholder="e.g. Mentoring" suggestions={['Mentoring', 'Feedback', 'Introductions', 'Facilitation', 'Workshops', 'Coaching']} />

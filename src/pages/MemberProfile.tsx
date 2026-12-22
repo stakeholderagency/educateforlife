@@ -137,7 +137,8 @@ const MemberProfile = () => {
                     </Link>
                   )}
                 </div>
-                {profile.display_name && (p.first_name || p.last_name) && (
+                {profile.display_name && (p.first_name || p.last_name)
+                  && profile.display_name !== `${p.first_name || ''} ${p.last_name || ''}`.trim() && (
                   <p className="text-sm text-muted-foreground mb-1">aka {profile.display_name}</p>
                 )}
                 {profile.headline && <p className="text-primary font-medium mb-2">{profile.headline}</p>}
