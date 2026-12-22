@@ -116,7 +116,7 @@ const ProfileSetup = () => {
   const [offers, setOffers] = useState<string[]>([]);
   const [seeking, setSeeking] = useState<string[]>([]);
   const [hereFor, setHereFor] = useState<string[]>([]);
-  const [matchingOptOut, setMatchingOptOut] = useState(false);
+  const [matchingOptIn, setMatchingOptIn] = useState(false);
 
   // Check for legacy member data to pre-fill
   useEffect(() => {
@@ -180,7 +180,7 @@ const ProfileSetup = () => {
     setOffers(p.offers || []);
     setSeeking(p.seeking || []);
     setHereFor(p.here_for || []);
-    setMatchingOptOut(!!p.matching_opt_out);
+    setMatchingOptIn(!!p.matching_opt_in);
     setAvatarUrl(p.avatar_url || null);
     setEmail(user.email || '');
     setPrefilled(true);
@@ -313,7 +313,7 @@ const ProfileSetup = () => {
         offers,
         seeking,
         here_for: hereFor,
-        matching_opt_out: matchingOptOut,
+        matching_opt_in: matchingOptIn,
         referrer_name: referrerName || null,
         onboarding_completed: true,
         ...legacyExtras,
@@ -389,7 +389,7 @@ const ProfileSetup = () => {
     }
     if (legacyWelcome) {
       toast({ title: 'Welcome back!', description: 'Your Legacy account is active and your profile is updated.' });
-      navigate('/dashboard');
+      navigate(profile?.welcome_answered_at ? '/dashboard' : '/welcome?from=legacy');
       return;
     }
     if (isEditing) {
@@ -398,7 +398,8 @@ const ProfileSetup = () => {
       return;
     }
     toast({ title: 'Profile complete!', description: legacyId ? 'Your membership has been claimed. Welcome back!' : 'Welcome to the community.' });
-    navigate('/dashboard');
+    // A few Pathways questions next, so fellow members know how to help.
+    navigate(profile?.welcome_answered_at ? '/dashboard' : '/welcome');
   };
 
   return (
@@ -426,7 +427,7 @@ const ProfileSetup = () => {
               variant="outline"
               onClick={() => {
                 toast({ title: 'Welcome back!', description: 'Your Legacy account is active with your existing details.' });
-                navigate('/dashboard');
+                navigate(profile?.welcome_answered_at ? '/dashboard' : '/welcome?from=legacy');
               }}
               disabled={saving}
             >
@@ -693,6 +694,7 @@ const ProfileSetup = () => {
                     <Label>What Can You Offer?</Label>
                     <Textarea value={offering} onChange={(e) => setOffering(e.target.value)} placeholder="Expertise, mentoring, resources, connections..." rows={2} />
                   </div>
+                  {isEditing && (
                   <section id="matching" className="space-y-5 rounded-xl border border-primary/30 bg-primary/5 p-4 scroll-mt-28">
                     <div>
                       <h3 className="font-display font-semibold">Help us connect you with the right people</h3>
@@ -723,10 +725,12 @@ const ProfileSetup = () => {
                     <TagField id="pf-seeking" label="What I'm looking for" max={8} value={seeking} onChange={setSeeking}
                       placeholder="e.g. A co-founder" suggestions={['A mentor', 'Collaborators', 'Feedback', 'Funding', 'A co-founder', 'Learning partners']} />
                     <label className="flex items-start gap-3 text-sm">
-                      <input type="checkbox" className="mt-1 accent-primary" checked={matchingOptOut} onChange={(e) => setMatchingOptOut(e.target.checked)} />
-                      <span><b>Don't suggest me to other members.</b> <span className="text-muted-foreground">You can still chat, join groups and see suggestions yourself.</span></span>
+                      <input type="checkbox" className="mt-1 accent-primary" checked={matchingOptIn} onChange={(e) => setMatchingOptIn(e.target.checked)} />
+                      <span><b>Yes, suggest me to fellow members.</b> <span className="text-muted-foreground">Others can then see you in their suggestions, with the reasons. Untick to stop at any time.</span></span>
                     </label>
+                    <a href="/welcome" className="inline-block text-sm text-primary hover:underline">Skills you want to grow and how members can help you</a>
                   </section>
+                  )}
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>LinkedIn (optional)</Label>

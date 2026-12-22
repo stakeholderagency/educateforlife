@@ -19,6 +19,7 @@ import MessageButton from '@/components/chat/MessageButton';
 import { hereForLabel } from '@/lib/chat';
 import { shortName } from '@/lib/hub';
 import IntroVideoCard from '@/components/IntroVideoCard';
+import MatchingCard from '@/components/MatchingCard';
 
 type MemberType = Enums<'member_type'>;
 type Profile = Tables<'profiles'>;
@@ -201,6 +202,8 @@ const MemberProfile = () => {
             </div>
             {profile.bio && <p className="text-foreground/80 mt-6 leading-relaxed">{profile.bio}</p>}
           </div>
+
+          {isOwnProfile && <MatchingCard className="mb-6" />}
 
           {userId && (
             <IntroVideoCard

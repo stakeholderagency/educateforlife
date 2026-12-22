@@ -1250,7 +1250,11 @@ export type Database = {
           offers: string[]
           seeking: string[]
           here_for: string[]
-          matching_opt_out: boolean
+          matching_opt_in: boolean
+          matching_opt_in_at: string | null
+          growing_skills: string[]
+          help_ways: string[]
+          welcome_answered_at: string | null
           avatar_url: string | null
           bio: string | null
           builder_since: string | null
@@ -1287,7 +1291,11 @@ export type Database = {
           offers?: string[]
           seeking?: string[]
           here_for?: string[]
-          matching_opt_out?: boolean
+          matching_opt_in?: boolean
+          matching_opt_in_at?: string | null
+          growing_skills?: string[]
+          help_ways?: string[]
+          welcome_answered_at?: string | null
           avatar_url?: string | null
           bio?: string | null
           builder_since?: string | null
@@ -1324,7 +1332,11 @@ export type Database = {
           offers?: string[]
           seeking?: string[]
           here_for?: string[]
-          matching_opt_out?: boolean
+          matching_opt_in?: boolean
+          matching_opt_in_at?: string | null
+          growing_skills?: string[]
+          help_ways?: string[]
+          welcome_answered_at?: string | null
           avatar_url?: string | null
           bio?: string | null
           builder_since?: string | null
@@ -1514,6 +1526,8 @@ export type Database = {
           offers: string[] | null
           seeking: string[] | null
           here_for: string[] | null
+          growing_skills: string[] | null
+          help_ways: string[] | null
           avatar_url: string | null
           bio: string | null
           created_at: string | null
@@ -1545,6 +1559,8 @@ export type Database = {
           offers?: string[] | null
           seeking?: string[] | null
           here_for?: string[] | null
+          growing_skills?: string[] | null
+          help_ways?: string[] | null
           avatar_url?: string | null
           bio?: string | null
           created_at?: string | null
@@ -1576,6 +1592,8 @@ export type Database = {
           offers?: string[] | null
           seeking?: string[] | null
           here_for?: string[] | null
+          growing_skills?: string[] | null
+          help_ways?: string[] | null
           avatar_url?: string | null
           bio?: string | null
           created_at?: string | null

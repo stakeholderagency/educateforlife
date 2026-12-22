@@ -223,3 +223,16 @@ export const sayHiOpener = (firstName: string, reasons: string[]) => {
   if (r.startsWith('Near you')) return `${hi} Looks like we're neighbours. Fancy a coffee some time?`;
   return `${hi} What brought you here?`;
 };
+
+/** "How fellow members can best help me" (welcome questions). Keys match the database check. */
+export const HELP_WAYS = [
+  { value: 'chat', label: 'A chat about what I am working on' },
+  { value: 'feedback', label: 'Honest feedback on my work or ideas' },
+  { value: 'learning_buddy', label: 'A learning buddy for a skill' },
+  { value: 'mentor', label: 'A mentor' },
+  { value: 'work_group', label: 'A work group to build something with' },
+  { value: 'workshops', label: 'Workshops and live sessions' },
+  { value: 'introductions', label: 'Introductions to people I should meet' },
+] as const;
+
+export const helpWayLabel = (v: string) => HELP_WAYS.find((h) => h.value === v)?.label ?? v;

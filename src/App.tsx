@@ -8,6 +8,7 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 import ProfileSetup from "./pages/ProfileSetup";
+import Welcome from "./pages/Welcome";
 import Dashboard from "./pages/Dashboard";
 import Hub from "./pages/Hub";
 import EventPage from "./pages/EventPage";
@@ -84,6 +85,7 @@ const App = () => (
             <Route path="/auth" element={<Auth />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/profile/setup" element={<ProfileSetup />} />
+            <Route path="/welcome" element={<Welcome />} />
             <Route path="/legacy/activate" element={<LegacyActivate />} />
             <Route path="/legacy/decline" element={<LegacyDecline />} />
             <Route path="/members" element={<CommunityOverview />} />
