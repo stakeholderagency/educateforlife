@@ -38,12 +38,12 @@ const TeamRoom = () => {
           <div className="text-center">
             <Users className="mx-auto mb-4 h-10 w-10 text-muted-foreground" />
             <p className="text-muted-foreground mb-4">We could not find a team room for you here.</p>
-            <Link to="/dashboard" className="text-primary hover:underline">Back to your dashboard</Link>
+            <Link to="/hub" className="text-primary hover:underline">Back to the Hub</Link>
           </div>
         ) : (
           <>
-            <Link to={room ? `/groups/${teamId}` : '/dashboard'} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mb-6">
-              <ArrowLeft className="w-4 h-4" /> {room ? 'Group page' : 'Dashboard'}
+            <Link to={room ? `/groups/${teamId}` : '/hub'} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mb-6">
+              <ArrowLeft className="w-4 h-4" /> {room ? 'Group page' : 'Hub'}
             </Link>
             <h1 className="text-3xl md:text-4xl font-display font-bold mb-2">
               <span className="text-gradient-primary">{team.name}</span>

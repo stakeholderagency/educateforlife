@@ -50,7 +50,7 @@ const Section = ({ children, delay = 0 }: { children: React.ReactNode; delay?: n
 
 const Programs = () => {
   const { user, profile } = useAuth();
-  const joinHref = user ? '/dashboard' : '/auth';
+  const joinHref = user ? '/hub' : '/auth';
   const isBuilder = profile?.membership_tier === 'builders';
 
   return (
@@ -133,7 +133,7 @@ const Programs = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                   <Button variant="hero" size="lg" asChild>
                     <Link to={joinHref}>
-                      {user ? 'Go to your dashboard' : 'Join Pathways free'}
+                      {user ? 'Go to the Hub' : 'Join Pathways free'}
                       <ArrowRight className="ml-2 w-4 h-4" />
                     </Link>
                   </Button>
