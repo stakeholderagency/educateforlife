@@ -39,6 +39,7 @@ import SkillDetail from "./pages/SkillDetail";
 import LegacyActivate from "./pages/LegacyActivate";
 import LegacyDecline from "./pages/LegacyDecline";
 import AdminRemoved from "./pages/AdminRemoved";
+import AdminEmails from "./pages/AdminEmails";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -66,6 +67,7 @@ const App = () => (
             <Route path="/admin" element={<Admin />} />
             <Route path="/admin/applications" element={<AdminApplications />} />
             <Route path="/admin/removed" element={<AdminRemoved />} />
+            <Route path="/admin/emails" element={<AdminEmails />} />
             <Route path="/admin/event-hosts" element={<AdminEventHosts />} />
             <Route path="/admin/reports" element={<AdminReports />} />
             <Route path="/code-of-conduct" element={<CodeOfConduct />} />
