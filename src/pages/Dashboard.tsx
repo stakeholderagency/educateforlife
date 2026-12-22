@@ -9,6 +9,7 @@ import Navbar from '@/components/Navbar';
 import EventBar from '@/components/EventBar';
 import { supabase } from '@/integrations/supabase/client';
 import { statusLabels, type ApplicationStatus } from '@/lib/builders';
+import MatchingCard from '@/components/MatchingCard';
 
 const Dashboard = () => {
   const { user, profile, loading } = useAuth();
@@ -239,6 +240,9 @@ const Dashboard = () => {
               </div>
             </div>
           )}
+
+          {/* Matching choice (opt-in) and Pathways answers */}
+          <MatchingCard className="mb-6" />
 
           {/* Profile Summary */}
           <div className="bg-card border border-border rounded-xl p-6">
