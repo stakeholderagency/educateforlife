@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import TagField from '@/components/TagField';
 import { HELP_WAYS, HERE_FOR } from '@/lib/chat';
 import { categoryOrder, skills as SKILLS } from '@/data/skills';
+import { mustAnswerWelcome } from '@/components/WelcomeGuard';
 
 const MAX_GROW = 5;
 
@@ -39,7 +40,10 @@ const Welcome = () => {
   const { user, profile, loading, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const fromLegacy = params.get('from') === 'legacy';
+  // Every member must answer once (Lazi, 2026-12-22): no skipping, and questions 1 to 4 and 6 need an answer.
+  const required = mustAnswerWelcome(profile);
+  const isLegacy = !!(profile as { is_legacy_member?: boolean } | null)?.is_legacy_member;
+  const fromLegacy = params.get('from') === 'legacy' || (required && isLegacy);
   const firstTime = !profile?.welcome_answered_at;
 
   const [hereFor, setHereFor] = useState<string[]>([]);
@@ -80,6 +84,12 @@ const Welcome = () => {
 
   const save = async () => {
     if (!user) return;
+    if (required) {
+      const missing = [
+        !hereFor.length && 1, !goals.length && 2, !growing.length && 3, !helpWays.length && 4, optIn === null && 6,
+      ].filter(Boolean);
+      if (missing.length) { toast.error(`Please answer question ${missing.join(', ')} to continue.`); return; }
+    }
     if (optIn === null) { toast.error('Please answer the last question: may we suggest you to fellow members?'); return; }
     setSaving(true);
     const { error } = await supabase.from('profiles').update({
@@ -106,6 +116,14 @@ const Welcome = () => {
           <h1 className="mt-1 font-display text-2xl md:text-3xl font-bold">
             {fromLegacy ? 'Welcome back! A few quick questions' : firstTime ? 'Welcome! A few quick questions' : 'What you share for matching'}
           </h1>
+          {required && (
+            <p className="mx-auto mt-3 max-w-lg rounded-lg bg-primary/10 px-4 py-3 text-sm">
+              {isLegacy
+                ? 'As a Legacy member, please answer these questions to continue. Your profile is several years old, and this is how fellow members learn what you are working on now.'
+                : 'Please answer these questions to continue. Every member answers them once, so fellow members know how to help each other.'}{' '}
+              Question 5 is optional.
+            </p>
+          )}
           <p className="mx-auto mt-2 max-w-lg text-muted-foreground">
             Your answers help fellow members see how they can help you, and help us suggest the right people,
             work groups and sessions. It takes about two minutes. You can change your answers any time.
@@ -172,7 +190,9 @@ const Welcome = () => {
         </Question>
 
         <div className="flex flex-col-reverse items-center gap-3 pt-2 sm:flex-row sm:justify-between">
-          <Link to="/dashboard" className="text-sm text-muted-foreground hover:text-foreground">{firstTime ? 'Skip for now' : 'Cancel'}</Link>
+          {required ? <span /> : (
+            <Link to="/dashboard" className="text-sm text-muted-foreground hover:text-foreground">{firstTime ? 'Skip for now' : 'Cancel'}</Link>
+          )}
           <Button variant="hero" size="lg" onClick={save} disabled={saving}>
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {firstTime ? 'Save and continue' : 'Save'}
           </Button>

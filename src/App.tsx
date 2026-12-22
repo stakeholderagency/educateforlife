@@ -9,6 +9,7 @@ import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 import ProfileSetup from "./pages/ProfileSetup";
 import Welcome from "./pages/Welcome";
+import WelcomeGuard from "./components/WelcomeGuard";
 import Dashboard from "./pages/Dashboard";
 import Hub from "./pages/Hub";
 import EventPage from "./pages/EventPage";
@@ -52,6 +53,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <WelcomeGuard />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/dashboard" element={<Dashboard />} />
