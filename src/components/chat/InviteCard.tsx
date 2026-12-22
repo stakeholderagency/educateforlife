@@ -71,6 +71,7 @@ const InviteCard = ({ invite, userId, fromName, toName, onChanged }: {
                   <Check className="mr-1.5 h-4 w-4" /> {group ? 'Join the group' : 'Accept'}
                 </Button>
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => answer(false)}>Not this time</Button>
+                {!group && <Link to={`/members/${invite.from_user}`} className="text-xs text-primary hover:underline">View profile</Link>}
               </>
             )}
             {iSent && invite.status === 'pending' && (

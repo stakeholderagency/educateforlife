@@ -1,7 +1,10 @@
 // Hub invitations and reminders, sent by email through Brevo.
 //
 //   POST { action: "reminders" }                                   public, idempotent (pg_cron calls it
-//        every 10 minutes): emails the event reminders that are due, 1 day and 2 hours before.
+//        every 10 minutes): emails the event reminders that are due, 1 day and 2 hours before,
+//        and any connect invitation still waiting for its email.
+//   POST { action: "connect_invites" }                             public, idempotent (a database trigger
+//        calls it): emails new invitations to connect; the button opens the sender's profile.
 //   POST { action: "invite_guest", event_id, name, email, note? }  signed-in member
 //        200 { status: "invited" | "member_notified" }
 //   POST { action: "guest_lookup", token }                         public
@@ -81,14 +84,18 @@ function render(m: Mail) {
     `<div style="background:#0f1a1f;color:#ffffff;padding:12px 24px;font-weight:700">Educatefor<span style="color:#14b8a6">.Life</span></div>` +
     `<div style="padding:28px 24px"><h2 style="margin:0 0 12px;font-size:21px">${esc(m.heading)}</h2>${p}${quote}${button}${footer}</div></div></body></html>`;
 }
+const plain = (html: string) => html.replace(/<[^>]+>/g, "")
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 const toText = (m: Mail) =>
-  [m.heading, ...m.paragraphs.map((t) => t.replace(/<[^>]+>/g, "")), m.quote ? `"${m.quote}"` : "",
-    m.button ? `${m.button.label}: ${m.button.href}` : "", m.footer ? m.footer.replace(/<[^>]+>/g, "") : ""]
+  [m.heading, ...m.paragraphs.map(plain), m.quote ? `"${m.quote}"` : "",
+    m.button ? `${m.button.label}: ${m.button.href}` : "", m.footer ? plain(m.footer) : ""]
     .filter(Boolean).join("\n\n");
 
-async function send(m: Mail): Promise<string | null> {
+const send = async (m: Mail) => (await deliver(m)).error;
+
+async function deliver(m: Mail): Promise<{ error: string | null; messageId?: string }> {
   const key = Deno.env.get("BREVO_API_KEY");
-  if (!key) return "not_configured";
+  if (!key) return { error: "not_configured" };
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15_000);
   try {
@@ -105,9 +112,11 @@ async function send(m: Mail): Promise<string | null> {
       }),
       signal: ctl.signal,
     });
-    return res.ok ? null : `brevo_${res.status}`;
+    if (!res.ok) return { error: `brevo_${res.status}` };
+    const body = await res.json().catch(() => ({}));
+    return { error: null, messageId: body?.messageId };
   } catch {
-    return "brevo_unreachable";
+    return { error: "brevo_unreachable" };
   } finally {
     clearTimeout(t);
   }
@@ -155,6 +164,47 @@ async function isAdmin(db: Db, userId: string) {
   return Boolean(data);
 }
 
+// ---- invitations to connect ------------------------------------------------------------
+/** Emails the open connect invitations that have not had their email yet. Each is claimed once. */
+async function sendConnectInvites(db: Db): Promise<number> {
+  const { data, error } = await db.rpc("claim_connect_invite_emails");
+  if (error) { console.error("claim_connect_invite_emails", error.message); return 0; }
+  const rows = (data ?? []) as {
+    invite_id: string; from_user: string; to_user: string; email: string | null; to_first: string;
+    from_name: string; from_headline: string | null; note: string | null;
+  }[];
+  let sent = 0;
+  for (const r of rows) {
+    const log = (patch: Record<string, unknown>) => db.from("connect_invite_emails").update(patch).eq("invite_id", r.invite_id);
+    if (!r.email || !EMAIL.test(r.email) || await suppressed(db, r.email)) {
+      await log({ next_try_at: null, result: "suppressed" });
+      continue;
+    }
+    const subject = `${r.from_name} would like to connect with you`;
+    const { error: err, messageId } = await deliver({
+      to: r.email, toName: r.to_first, tag: "connect-invite", subject,
+      heading: `Hi ${r.to_first}, you have an invitation to connect`,
+      paragraphs: [
+        `<b>${esc(r.from_name)}</b>${r.from_headline ? ` (${esc(r.from_headline)})` : ""} would like to connect with you on Educatefor.Life.`,
+        "Have a look at their profile, then accept or decline there.",
+      ],
+      quote: r.note, quoteBy: r.from_name,
+      button: { label: "View profile and answer", href: `${site()}/members/${r.from_user}?invite=1` },
+      footer: `You get this because a fellow member invited you. If you decline, ${esc(r.from_name)} is not notified.`,
+    });
+    if (err) { await log({ result: err }); continue; } // next_try_at is already set by the claim
+    const now = new Date().toISOString();
+    await log({ sent_at: now, next_try_at: null, result: "sent" });
+    // Admin email log; it also counts towards the day's Brevo budget that bulk invites respect.
+    await db.from("member_emails").insert({
+      kind: "connect_invite", email: r.email, member_name: r.to_first, user_id: r.to_user, subject,
+      sent_at: now, sent_by: r.from_user, brevo_message_id: messageId ?? null, status: "sent", status_at: now,
+    });
+    sent++;
+  }
+  return sent;
+}
+
 // ---- guests --------------------------------------------------------------------------
 async function guestByToken(db: Db, token: string) {
   if (!TOKEN.test(token)) return null;
@@ -194,6 +244,8 @@ Deno.serve(async (req) => {
   });
   const action = String(input.action ?? "");
 
+  if (action === "connect_invites") return json(200, { ok: true, sent: await sendConnectInvites(db) });
+
   // ---- reminders ---------------------------------------------------------------------
   if (action === "reminders") {
     const { data: due, error } = await db.rpc("claim_due_reminders");
@@ -229,7 +281,8 @@ Deno.serve(async (req) => {
         .eq("event_id", r.event_id).eq("recipient", r.recipient).eq("kind", r.kind);
       else sent++;
     }
-    return json(200, { ok: true, due: rows.length, sent });
+    const connect = await sendConnectInvites(db);
+    return json(200, { ok: true, due: rows.length, sent, connect });
   }
 
   // ---- invite a guest ---------------------------------------------------------------
