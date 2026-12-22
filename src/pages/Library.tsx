@@ -46,6 +46,14 @@ const Library = () => {
     return matchesCategory && matchesSearch;
   });
 
+  const play = (video: Video) => {
+    if (video.embeddable === false) {
+      window.open(`https://www.youtube.com/watch?v=${video.youtubeId}`, "_blank", "noopener,noreferrer");
+      return;
+    }
+    setPlayingVideo(playingVideo === video.id ? null : video.id);
+  };
+
   const featuredVideos = filteredVideos.filter((v) => v.featured);
   const regularVideos = filteredVideos.filter((v) => !v.featured);
 
@@ -118,7 +126,7 @@ const Library = () => {
                   video={video}
                   index={i}
                   isPlaying={playingVideo === video.id}
-                  onPlay={() => setPlayingVideo(playingVideo === video.id ? null : video.id)}
+                  onPlay={() => play(video)}
                   large
                 />
               ))}
@@ -149,7 +157,7 @@ const Library = () => {
                   video={video}
                   index={i}
                   isPlaying={playingVideo === video.id}
-                  onPlay={() => setPlayingVideo(playingVideo === video.id ? null : video.id)}
+                  onPlay={() => play(video)}
                 />
               ))}
             </div>
@@ -205,7 +213,7 @@ function VideoCard({
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      transition={{ delay: index * 0.05 }}
+      transition={{ delay: (index % 3) * 0.05 }}
       className="group rounded-xl overflow-hidden bg-card border border-border/50 hover:border-primary/30 transition-all duration-300"
     >
       <div className="relative cursor-pointer" onClick={onPlay}>
