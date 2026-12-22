@@ -1640,7 +1640,7 @@ export type Database = {
       report_chat_message: { Args: { _message_id: string; _reason: string; _note?: string | null }; Returns: undefined }
       resolve_chat_report: { Args: { _report_id: string; _remove: boolean }; Returns: undefined }
       send_chat_invite: {
-        Args: { _kind: string; _to: string; _team_id?: string | null; _reasons?: string[]; _note?: string | null }
+        Args: { _kind: string; _to: string; _team_id: string | null; _reasons: string[]; _note: string | null }
         Returns: string
       }
       respond_chat_invite: { Args: { _invite_id: string; _accept: boolean }; Returns: undefined }

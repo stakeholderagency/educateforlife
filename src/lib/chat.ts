@@ -236,3 +236,13 @@ export const HELP_WAYS = [
 ] as const;
 
 export const helpWayLabel = (v: string) => HELP_WAYS.find((h) => h.value === v)?.label ?? v;
+
+/** What a member reads when a connect invitation is refused (errors raised by send_chat_invite). */
+export const connectErrorText = (message: string, first: string) => {
+  if (/already connected/.test(message)) return `You are already connected with ${first}.`;
+  if (/already invited/.test(message)) return `There is already an invitation waiting between you and ${first}. Open your chat to see it.`;
+  if (/25 invitations/.test(message)) return 'You can send at most 25 invitations a day. Try again tomorrow.';
+  if (/member not found/.test(message)) return `${first} can't receive invitations at the moment.`;
+  if (/blocked/.test(message)) return `You can't connect with ${first}.`;
+  return 'Could not send the invitation. Please try again.';
+};
