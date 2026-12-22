@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarPlus, ClipboardList, Flag, Loader2, Shield, UserMinus } from 'lucide-react';
+import { ArrowRight, CalendarPlus, ClipboardList, Flag, Loader2, Mails, Shield, UserMinus } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useAuth } from '@/contexts/AuthContext';
@@ -84,6 +84,20 @@ const Admin = () => {
             </p>
             <span className="inline-flex items-center gap-1 text-sm text-primary mt-4">
               Review <ArrowRight className="w-4 h-4" />
+            </span>
+          </div>
+        </Link>
+        <Link to="/admin/emails" className="group">
+          <div className="bg-card border border-border rounded-xl p-6 hover:border-primary/40 transition-colors h-full">
+            <Mails className="w-8 h-8 text-primary mb-4" />
+            <h2 className="font-display text-lg font-semibold text-foreground group-hover:text-primary transition-colors">
+              Legacy invite emails
+            </h2>
+            <p className="text-sm text-muted-foreground mt-2">
+              Results per batch: delivered, opened, activated, bounced. Send new batches from the members directory.
+            </p>
+            <span className="inline-flex items-center gap-1 text-sm text-primary mt-4">
+              View results <ArrowRight className="w-4 h-4" />
             </span>
           </div>
         </Link>
