@@ -226,7 +226,7 @@ const Hub = () => {
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
           <div className="flex flex-wrap items-end justify-between gap-5 mb-6">
             <div>
-              <p className="text-xs uppercase tracking-widest text-primary mb-1.5">The Hub</p>
+              <p className="text-xs uppercase tracking-widest text-primary mb-1.5">The Educatefor.Life Hub</p>
               <h1 className="font-display text-3xl md:text-4xl font-bold">{greeting()}, {firstName}</h1>
               <p className="text-muted-foreground mt-2">Everything happening in the community right now, in one place.</p>
             </div>

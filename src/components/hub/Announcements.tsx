@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ImagePlus, Loader2, Megaphone, Pencil, Pin, Plus, Trash2, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ImagePlus, Loader2, Megaphone, Pencil, Pin, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -73,6 +73,8 @@ const Announcements = ({ userId, canPost, isAdmin, since }: {
   const [items, setItems] = useState<Announcement[] | null>(null);
   const [authors, setAuthors] = useState<Record<string, Author>>({});
   const [showAll, setShowAll] = useState(false);
+  // Collapsed by default: only the latest announcement's headline and first lines.
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Announcement | 'new' | null>(null);
 
   const load = useCallback(async () => {
@@ -111,12 +113,32 @@ const Announcements = ({ userId, canPost, isAdmin, since }: {
   if (!items.length && !canPost) return null;
 
   const visible = showAll ? items : items.slice(0, SHOWN);
+  const latest = items.reduce<Announcement | null>((a, b) => (!a || b.created_at > a.created_at ? b : a), null);
+  const unseen = since === null ? 0 : items.filter((a) => a.created_at > since).length;
 
   return (
     <section id="announcements" aria-label="Announcements" className="scroll-mt-28 rounded-2xl border border-accent/40 bg-gradient-to-br from-accent/10 via-card to-card p-5 md:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-3 mb-4">
-        <h2 className="font-display text-xl font-semibold flex items-center gap-2">
-          <Megaphone className="w-5 h-5 text-accent" /> Announcements
+      <div className={`flex flex-wrap items-center justify-between gap-3 ${open || !items.length ? 'mb-4' : 'mb-3'}`}>
+        <h2 className="font-display text-xl font-semibold">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-controls="announcements-list"
+            disabled={!items.length}
+            className="flex items-center gap-2 text-left disabled:cursor-default"
+          >
+            <Megaphone className="w-5 h-5 text-accent" /> Announcements
+            {items.length > 0 && (
+              <>
+                <span className="text-sm font-normal text-muted-foreground">({items.length})</span>
+                {!open && unseen > 0 && (
+                  <span className="rounded-full bg-accent px-2 text-[11px] font-bold text-accent-foreground">{unseen} NEW</span>
+                )}
+                <ChevronDown className={`w-5 h-5 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
+              </>
+            )}
+          </button>
         </h2>
         {canPost && (
           <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
@@ -125,13 +147,31 @@ const Announcements = ({ userId, canPost, isAdmin, since }: {
         )}
       </div>
 
+      {!open && latest && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="block w-full rounded-xl border border-border bg-card/80 px-4 py-3 text-left hover:border-accent/50"
+        >
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span className="font-display font-semibold leading-snug">{latest.title}</span>
+            <span className="text-xs text-muted-foreground">{postedOn(latest.created_at)}</span>
+          </span>
+          <span className="mt-1 block line-clamp-2 whitespace-pre-line text-sm text-foreground/80">{latest.body}</span>
+          <span className="mt-1.5 inline-flex items-center gap-1 text-sm font-medium text-primary">
+            {items.length > 1 ? `Read all ${items.length} announcements` : 'Read more'} <ChevronDown className="w-4 h-4" />
+          </span>
+        </button>
+      )}
+
       {!items.length && (
         <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">
           No announcements yet. Share news or an important update and every member sees it here first.
         </p>
       )}
 
-      <ul className="space-y-3">
+      {open && (<>
+      <ul id="announcements-list" className="space-y-3">
         {visible.map((a) => {
           const author = authors[a.created_by];
           const isNew = since !== null && a.created_at > since;
@@ -193,6 +233,10 @@ const Announcements = ({ userId, canPost, isAdmin, since }: {
           {showAll ? 'Show fewer' : `Show ${items.length - SHOWN} older`}
         </button>
       )}
+      <button onClick={() => { setOpen(false); setShowAll(false); }} className="mt-3 ml-4 text-sm text-muted-foreground hover:text-foreground">
+        Collapse
+      </button>
+      </>)}
 
       {editing && (
         <AnnouncementDialog
