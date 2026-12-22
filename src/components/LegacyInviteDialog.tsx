@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
 export const LINK_MARK = '{{activation_link}}';
+export const NAME_MARK = '{{first_name}}';
 
 export const defaultInviteSubject = 'Your Legacy membership at Educatefor.Life is ready to activate';
 
