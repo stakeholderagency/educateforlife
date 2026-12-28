@@ -39,11 +39,11 @@ const Memorandum = () => (
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 }}
-          className="mb-8 aspect-video w-full overflow-hidden rounded-2xl glow-border bg-card"
+          className="mb-8 mx-auto aspect-[9/16] w-full max-w-sm overflow-hidden rounded-2xl glow-border bg-card"
         >
           <iframe
-            src="https://www.youtube-nocookie.com/embed/V1vMMkc3FVM"
-            title="Educatefor.Life Memorandum video"
+            src="https://www.youtube-nocookie.com/embed/np-y_1z7hrw?rel=0"
+            title="Educatefor.Life Memorandum film"
             className="h-full w-full"
             loading="lazy"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
