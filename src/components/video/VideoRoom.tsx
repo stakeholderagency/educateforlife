@@ -85,7 +85,7 @@ const VideoRoom = ({ target, joinLabel = 'Join the call', onLiveChange }: {
   if (state === 'live' && roomUrl) {
     return (
       <div className="space-y-3">
-        {user && <SessionSeeds roomKey={'room' in target ? target.room : target.team_id} userId={user.id} />}
+        {user && <SessionSeeds teamId={'room' in target ? null : target.team_id} userId={user.id} />}
         <div className="relative w-full overflow-hidden rounded-2xl border border-border bg-card" style={{ height: 'min(75vh, 700px)' }}>
           {createElement('whereby-embed', {
             room: roomUrl,
