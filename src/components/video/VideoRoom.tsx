@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import CodeOfConductNotice from '@/components/CodeOfConductNotice';
+import SessionSeeds from '@/components/video/SessionSeeds';
 
 type RoomTarget = { room: 'townhall' } | { team_id: string };
 
@@ -46,7 +47,7 @@ const VideoRoom = ({ target, joinLabel = 'Join the call', onLiveChange }: {
   /** Told when the member enters or leaves the call (the Townhall shows who is in). */
   onLiveChange?: (live: boolean) => void;
 }) => {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const [state, setState] = useState<'idle' | 'loading' | 'live'>('idle');
   const [roomUrl, setRoomUrl] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -84,6 +85,7 @@ const VideoRoom = ({ target, joinLabel = 'Join the call', onLiveChange }: {
   if (state === 'live' && roomUrl) {
     return (
       <div className="space-y-3">
+        {user && <SessionSeeds roomKey={'room' in target ? target.room : target.team_id} userId={user.id} />}
         <div className="relative w-full overflow-hidden rounded-2xl border border-border bg-card" style={{ height: 'min(75vh, 700px)' }}>
           {createElement('whereby-embed', {
             room: roomUrl,
