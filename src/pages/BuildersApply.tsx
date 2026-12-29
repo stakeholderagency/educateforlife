@@ -491,9 +491,16 @@ const BuildersApply = () => {
       <section className="rounded-xl border border-warm/30 bg-warm/5 p-6 space-y-3">
         <h2 className="text-lg font-display font-semibold">We grow when you grow</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Builders pay no membership fee. Instead, you share a portion of the revenue your microbusiness earns, only for as
-          long as you are a Builder. If you have not earned anything yet, you pay nothing. The exact terms are agreed with
-          you before you start.
+          This application is for Path A, for co-creators. You pay no membership fee. Instead, you share a small part of
+          the revenue your microbusiness earns, only for as long as you are a Builder. If you have not earned anything yet,
+          you pay nothing. The exact terms are agreed with you before you start.
+        </p>
+        <p className="text-muted-foreground leading-relaxed">
+          Want to stay independent and pay a monthly fee instead?{' '}
+          <a href="mailto:support@educatefor.life?subject=Builders%20Path%20B" className="text-primary hover:underline">
+            Ask us about Path B
+          </a>
+          .
         </p>
         <label className="flex items-start gap-3 cursor-pointer">
           <input

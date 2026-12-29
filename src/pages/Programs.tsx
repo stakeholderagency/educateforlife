@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, CheckCircle2, Compass, Hammer, Sparkles, Users, Network, Mic } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Compass, Hammer, Sparkles, Users, Network, Mic, Handshake, Building2 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,40 @@ const builderLoop = [
   { step: 'Put it in real hands', body: 'Pilot users first, paying clients next.' },
   { step: 'Learn and repeat', body: 'Every round makes it sharper.' },
 ];
+
+// The two business models a Builder can choose between.
+const builderPaths = [
+  {
+    id: 'path-a',
+    icon: Handshake,
+    label: 'Path A · Co-creator',
+    title: 'Build with us',
+    price: 'Free until you earn',
+    priceNote: 'Then a small revenue share. No revenue, no share.',
+    body: 'For co-creators whose business adds value to the Educatefor.Life ecosystem and fits naturally within it.',
+    points: [
+      'You pay nothing while your business is pre-revenue.',
+      'Once it earns, Educatefor.Life receives a small share of that revenue.',
+      'We agree the exact terms with you before you start.',
+    ],
+  },
+  {
+    id: 'path-b',
+    icon: Building2,
+    label: 'Path B · Independent',
+    title: 'Build your own, alongside us',
+    price: 'Monthly membership fee',
+    priceNote: 'No revenue share. What you earn is yours.',
+    body: 'For business professionals who want to stay independent and still benefit from what we have built together.',
+    points: [
+      'Your business stays fully independent.',
+      'You get access to the Educatefor.Life Sprint, our services and the wider ecosystem.',
+      'You can join our community activities and programs for business professionals.',
+    ],
+  },
+];
+
+const PATH_B_EMAIL = 'mailto:support@educatefor.life?subject=Builders%20Path%20B';
 
 const Section = ({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) => (
   <motion.div
@@ -164,6 +198,35 @@ const Programs = () => {
                 </p>
 
                 <div className="space-y-10">
+                  <div id="builder-paths" className="scroll-mt-28">
+                    <h3 className="text-xl font-display font-semibold mb-3">Two paths, you choose</h3>
+                    <p className="text-muted-foreground leading-relaxed mb-6">
+                      The difference is how closely your business is tied to Educatefor.Life, and how you contribute.
+                    </p>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {builderPaths.map((path) => (
+                        <div key={path.id} id={path.id} className="scroll-mt-28 rounded-xl border border-warm/30 bg-warm/5 p-6">
+                          <div className="flex items-center gap-2 mb-3">
+                            <path.icon className="w-5 h-5 text-warm" />
+                            <span className="text-sm font-medium text-warm">{path.label}</span>
+                          </div>
+                          <h4 className="text-xl font-display font-semibold mb-2">{path.title}</h4>
+                          <p className="text-muted-foreground leading-relaxed mb-5">{path.body}</p>
+                          <p className="text-lg font-display font-semibold">{path.price}</p>
+                          <p className="text-sm text-muted-foreground mb-5">{path.priceNote}</p>
+                          <ul className="space-y-3">
+                            {path.points.map((point) => (
+                              <li key={point} className="flex gap-3">
+                                <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+                                <span className="text-muted-foreground">{point}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
                   <div>
                     <h3 className="text-xl font-display font-semibold mb-3">We start outside-in</h3>
                     <p className="text-muted-foreground leading-relaxed">
@@ -267,35 +330,33 @@ const Programs = () => {
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-warm/30 bg-warm/5 p-6">
-                    <h3 className="text-xl font-display font-semibold mb-3">No cash cost. We grow when you grow.</h3>
-                    <p className="text-muted-foreground leading-relaxed">
-                      Builders pay no membership fee. Instead, you share a portion of the revenue your microbusiness
-                      earns, only for as long as you are a Builder. If you have not earned anything yet, you pay nothing.
-                    </p>
-                  </div>
-
                   <div>
                     <h3 className="text-xl font-display font-semibold mb-3">How to join</h3>
                     <p className="text-muted-foreground leading-relaxed mb-6">
                       Builders is open by application to Pathways members. Start in Pathways, grow your skills and get
-                      to know the community. When you are ready to build, apply.
+                      to know the community. When you are ready to build, choose your path. The application form is for Path
+                      A. For Path B, write to us and we will take it from there.
                     </p>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                       <Button variant="hero" size="lg" asChild>
                         <Link to={user ? '/builders/apply' : '/auth'}>
-                          {isBuilder ? 'You are a Builder' : user ? 'Apply to Builders' : 'Join Pathways to apply'}
+                          {isBuilder ? 'You are a Builder' : user ? 'Apply for Path A' : 'Join Pathways to apply'}
                           <ArrowRight className="ml-2 w-4 h-4" />
                         </Link>
                       </Button>
-                      <p className="text-sm text-muted-foreground">
-                        {user
-                          ? isBuilder
-                            ? 'Welcome to Builders.'
-                            : 'Your application goes to our team for review.'
-                          : 'Pathways is free. Once you are a member, you can apply from here.'}
-                      </p>
+                      {!isBuilder && (
+                        <Button variant="heroOutline" size="lg" asChild>
+                          <a href={PATH_B_EMAIL}>Ask about Path B</a>
+                        </Button>
+                      )}
                     </div>
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      {user
+                        ? isBuilder
+                          ? 'Welcome to Builders.'
+                          : 'Your application goes to our team for review.'
+                        : 'Pathways is free. Once you are a member, you can apply from here.'}
+                    </p>
                   </div>
                 </div>
               </div>
