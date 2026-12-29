@@ -44,6 +44,22 @@ export type SeedClaim = {
 
 export type SeedEntry = { id: number; amount: number; description: string; created_at: string };
 
+/** The activities an organiser can request Seeds for: those the participants confirm. */
+export const loadEventActivities = async (): Promise<SeedActivity[]> => {
+  const { data } = await seedTable('seed_activities').select('*').eq('active', true).eq('confirm_by', 'audience').not('seeds', 'is', null).order('sort').order('title');
+  return data ?? [];
+};
+
+/** The Path B fee of the signed-in member. A null amount is not set yet. */
+export type BuilderFee = {
+  monthly_fee: number | null;
+  currency: string | null;
+  seeds: number | null;
+  paid_until: string | null;
+  next_start: string;
+  next_end: string;
+};
+
 /** What the confirm page may see of a claim. */
 export type SeedClaimToConfirm = Pick<SeedClaim, 'activity_title' | 'details' | 'happened_on' | 'seeds' | 'status' | 'confirm_by'> & {
   claimant_id: string;
@@ -61,7 +77,8 @@ export const seedDate = (d: string) =>
 
 // The generated types don't know the Seeds tables yet.
 export const seedTable = (name: 'seed_settings' | 'seed_activities' | 'seed_claims' | 'seed_entries') => supabase.from(name as any) as any;
-export const seedRpc = (name: 'my_seed_balance' | 'claim_seeds' | 'withdraw_seed_claim' | 'review_seed_claim' | 'seed_claim_to_confirm' | 'answer_seed_claim', args?: Record<string, unknown>) =>
+export const seedRpc = (name: 'my_seed_balance' | 'claim_seeds' | 'withdraw_seed_claim' | 'review_seed_claim' | 'seed_claim_to_confirm' | 'answer_seed_claim'
+  | 'join_event_call' | 'event_seed_question' | 'my_builder_fee' | 'pay_builder_fee_with_seeds', args?: Record<string, unknown>) =>
   supabase.rpc(name as any, args as any) as unknown as Promise<{ data: unknown; error: { message: string } | null }>;
 
 export const claimErrorMessage = (message: string) => {
@@ -70,6 +87,7 @@ export const claimErrorMessage = (message: string) => {
   if (message.includes('bad_date')) return 'Choose a date within the last year.';
   if (message.includes('bad_beneficiary')) return 'Please choose another member. This one cannot confirm it.';
   if (message.includes('bad_participants')) return 'Enter how many people took part, as a whole number.';
+  if (message.includes('scheduled_event')) return 'You scheduled an activity that day. Its Seeds follow the choice you made when you scheduled it.';
   if (message.includes('not_a_member')) return 'Complete your profile before you earn Seeds.';
   return 'Could not send this. Please try again.';
 };

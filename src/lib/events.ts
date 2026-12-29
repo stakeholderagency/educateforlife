@@ -26,11 +26,13 @@ export type EventRow = {
   remind_1d: boolean;
   remind_2h: boolean;
   series_id: string | null;
+  /** The Seeds activity the organiser requests, or null: no Seeds and no question. */
+  seed_activity_id: string | null;
   created_by: string | null;
 };
 
 export const EVENT_SELECT =
-  'id, title, description, kind, starts_at, ends_at, location_kind, location_url, address, team_id, capacity, guests_per_member, remind_1d, remind_2h, series_id, created_by';
+  'id, title, description, kind, starts_at, ends_at, location_kind, location_url, address, team_id, capacity, guests_per_member, remind_1d, remind_2h, series_id, created_by, seed_activity_id';
 
 /** Where the event happens, as a link inside the site or outside it. */
 export const placeOf = (e: Pick<EventRow, 'location_kind' | 'location_url' | 'team_id' | 'address'>) => {

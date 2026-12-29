@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { EVENT_KINDS } from '@/lib/hub';
+import { formatSeeds, loadEventActivities, type SeedActivity } from '@/lib/seeds';
 import {
   EVENT_SELECT, LOCATION_KINDS, REPEATS, monthlyLabel, myTimeZone, seriesStarts,
   type EventRow, type LocationKind, type Repeat,
@@ -54,6 +55,11 @@ const EventForm = () => {
   const [guests, setGuests] = useState('2');
   const [remind1d, setRemind1d] = useState(true);
   const [remind2h, setRemind2h] = useState(true);
+  const [activities, setActivities] = useState<SeedActivity[] | null>(null);
+  const [requestSeeds, setRequestSeeds] = useState(false);
+  const [activityId, setActivityId] = useState('');
+
+  useEffect(() => { loadEventActivities().then(setActivities); }, []);
 
   useEffect(() => {
     if (!authLoading && !user) navigate('/auth', { replace: true });
@@ -85,6 +91,7 @@ const EventForm = () => {
         setWhere(ev.location_kind); setTeamId(ev.team_id ?? ''); setLink(ev.location_url ?? ''); setAddress(ev.address ?? '');
         setCapacity(ev.capacity ? String(ev.capacity) : ''); setGuests(String(ev.guests_per_member));
         setRemind1d(ev.remind_1d); setRemind2h(ev.remind_2h);
+        setRequestSeeds(!!ev.seed_activity_id); setActivityId(ev.seed_activity_id ?? '');
         const leadsIt = !!ev.team_id && led.some((g: Group) => g.id === ev.team_id);
         setAllowed(isAdmin || (Boolean(host) && ev.created_by === user.id) || leadsIt);
       } else {
@@ -97,6 +104,9 @@ const EventForm = () => {
   const kinds = hostOrAdmin ? EVENT_KINDS : EVENT_KINDS.filter((k) => k.value === 'workgroup');
   const groupsForRoom = hostOrAdmin ? allGroups : ledGroups;
   const places = hostOrAdmin ? LOCATION_KINDS : LOCATION_KINDS.filter((l) => l.value !== 'townhall');
+  // Until the organiser picks one: the activity that fits the type of event.
+  const fitting = { workshop: /workshop/i, workgroup: /work group/i }[kind] ?? /session/i;
+  const activity = activities?.find((a) => a.id === activityId) ?? activities?.find((a) => fitting.test(a.title)) ?? activities?.[0];
   const monthly = useMemo(() => (date ? monthlyLabel(new Date(`${date}T${start || '12:00'}`)) : null), [date, start]);
 
   const save = async () => {
@@ -116,6 +126,8 @@ const EventForm = () => {
     const cap = capacity.trim() ? Number(capacity) : null;
     if (cap !== null && (!Number.isInteger(cap) || cap < 1 || cap > 10000)) return toast.error('Seats must be a whole number, 1 or more.');
 
+    if (requestSeeds && !activity && !activityId) return toast.error('The Seeds activities could not be loaded. Try again in a moment.');
+
     const row = {
       title: title.trim(),
       kind,
@@ -128,6 +140,8 @@ const EventForm = () => {
       guests_per_member: Number(guests),
       remind_1d: remind1d,
       remind_2h: remind2h,
+      // Keep an activity that is switched off for now, so saving other changes doesn't drop the choice.
+      seed_activity_id: requestSeeds ? activity?.id ?? (activityId || null) : null,
     };
     const length = endsAt ? endsAt.getTime() - startsAt.getTime() : null;
 
@@ -262,6 +276,27 @@ const EventForm = () => {
         <legend className="text-sm font-medium mb-2">Reminders to people going (email and in the app)</legend>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="accent-primary" checked={remind1d} onChange={(e) => setRemind1d(e.target.checked)} /> 1 day before</label>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="accent-primary" checked={remind2h} onChange={(e) => setRemind2h(e.target.checked)} /> 2 hours before</label>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-medium">Seeds</legend>
+        {activities && activities.length === 0 && !requestSeeds ? (
+          <p className="text-sm text-muted-foreground">No activity earns Seeds yet. An admin sets this.</p>
+        ) : (
+          <>
+            <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="accent-primary" checked={requestSeeds} onChange={(e) => setRequestSeeds(e.target.checked)} /> Request Seeds for this activity</label>
+            {requestSeeds && activities && activities.length > 0 && (
+              <select aria-label="What earns the Seeds" className={selectClass} value={activity?.id ?? ''} onChange={(e) => setActivityId(e.target.value)}>
+                {activities.map((a) => <option key={a.id} value={a.id}>{a.title}: {formatSeeds(a.seeds ?? 0)} Seeds</option>)}
+              </select>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {requestSeeds
+                ? 'Just before the end, everyone who took part is asked if it was valuable. The organiser gets the Seeds when enough of them say yes.'
+                : 'Off: nobody is asked, and no Seeds are earned.'}
+            </p>
+          </>
+        )}
       </fieldset>
 
       <div className="flex justify-end gap-3">
