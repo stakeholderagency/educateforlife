@@ -24,6 +24,11 @@ Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern c
 - The page shows nothing until the member presses Join, so the browser does not ask for camera/microphone on arrival. Errors come back as `code`; the client owns the wording.
 - Not built: recording controls, scheduled sessions, who-is-in-the-room, an admin UI for teams.
 
+## Builders terms (`/admin/builder-terms`)
+
+- `builder_terms` (migration `20261229150000_builder_terms.sql`) holds the Path A revenue share, Path B monthly fee, currency and Seeds rate (`seeds_per_unit` = Seeds per 1.00 of the currency). Append-only: each save adds a row, the newest is current. Write only through `save_builder_terms()`; members and visitors read through `public_builder_terms()`, which is empty while `show_on_site` is off.
+- Not built: taking payments, a Seeds balance to pay from, and choosing Path B in the application form.
+
 ## Activity hub (/hub)
 
 The members' home base (migration `20261220090000_activity_hub.sql`): Townhall banner, the chat built in (`components/hub/HubChat.tsx`, latest 40 messages; /chat keeps the full history), Coming up, Townhall recordings, For you links, work groups.
