@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMatchingChoice } from '@/hooks/useMatchingChoice';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import MatchingSwitch from '@/components/MatchingSwitch';
+import SeedsBalance from '@/components/hub/SeedsBalance';
 import { initialsOf } from '@/lib/hub';
 import { statusLabels, type ApplicationStatus } from '@/lib/builders';
 
@@ -65,6 +66,8 @@ const MemberCard = ({ className = '' }: { className?: string }) => {
           <p className={`text-sm ${isBuilder ? 'text-warm' : 'text-muted-foreground'}`}>{isBuilder ? 'Builders member' : 'Pathways member'}</p>
         </div>
       </div>
+
+      <SeedsBalance userId={user.id} />
 
       <Row to={`/members/${user.id}`} icon={User} title="My profile" sub="View or edit what members see" />
       {!isBuilder && application !== undefined && (application
