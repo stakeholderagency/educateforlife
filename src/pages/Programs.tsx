@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, CheckCircle2, Compass, Hammer, Sparkles, Users, Network, Mic, Handshake, Building2 } from 'lucide-react';
@@ -5,6 +6,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
+import { type BuilderTerms, formatMoney, loadPublicBuilderTerms } from '@/lib/builderTerms';
 
 const pathwaysIncludes = [
   {
@@ -71,6 +73,17 @@ const builderPaths = [
 
 const PATH_B_EMAIL = 'mailto:support@educatefor.life?subject=Builders%20Path%20B';
 
+/** Puts the real amounts in the price lines once an admin shows them (/admin/builder-terms). */
+const priceLines = (path: (typeof builderPaths)[number], terms: BuilderTerms | null) => {
+  if (path.id === 'path-a' && terms && terms.revenue_share_percent !== null) {
+    return { price: path.price, note: `Then ${terms.revenue_share_percent}% of revenue. No revenue, no share.` };
+  }
+  if (path.id === 'path-b' && terms && terms.monthly_fee !== null) {
+    return { price: `${formatMoney(terms.monthly_fee, terms.currency)} per month`, note: path.priceNote };
+  }
+  return { price: path.price, note: path.priceNote };
+};
+
 const Section = ({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) => (
   <motion.div
     initial={{ opacity: 0, y: 20 }}
@@ -86,6 +99,11 @@ const Programs = () => {
   const { user, profile } = useAuth();
   const joinHref = user ? '/hub' : '/auth';
   const isBuilder = profile?.membership_tier === 'builders';
+  const [terms, setTerms] = useState<BuilderTerms | null>(null);
+
+  useEffect(() => {
+    loadPublicBuilderTerms().then(setTerms);
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -212,8 +230,8 @@ const Programs = () => {
                           </div>
                           <h4 className="text-xl font-display font-semibold mb-2">{path.title}</h4>
                           <p className="text-muted-foreground leading-relaxed mb-5">{path.body}</p>
-                          <p className="text-lg font-display font-semibold">{path.price}</p>
-                          <p className="text-sm text-muted-foreground mb-5">{path.priceNote}</p>
+                          <p className="text-lg font-display font-semibold">{priceLines(path, terms).price}</p>
+                          <p className="text-sm text-muted-foreground mb-5">{priceLines(path, terms).note}</p>
                           <ul className="space-y-3">
                             {path.points.map((point) => (
                               <li key={point} className="flex gap-3">
