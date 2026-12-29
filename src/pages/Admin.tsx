@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarPlus, ClipboardList, Coins, Flag, Loader2, Mails, Shield, UserMinus } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import SeedsIcon from '@/components/SeedsIcon';
+import { seedTable } from '@/lib/seeds';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -12,6 +14,7 @@ const Admin = () => {
   const navigate = useNavigate();
   const [openApplications, setOpenApplications] = useState<number | null>(null);
   const [removedCount, setRemovedCount] = useState<number | null>(null);
+  const [seedClaims, setSeedClaims] = useState<number | null>(null);
 
   useEffect(() => {
     if (!loading && !user) navigate('/auth', { replace: true });
@@ -28,6 +31,11 @@ const Admin = () => {
       .from('removed_members' as any)
       .select('id', { count: 'exact', head: true })
       .then(({ count }) => setRemovedCount(count ?? 0));
+    seedTable('seed_claims')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'pending')
+      .lte('admin_due_at', new Date().toISOString())
+      .then(({ count }: { count: number | null }) => setSeedClaims(count ?? 0));
   }, [isAdmin]);
 
   const shell = (children: React.ReactNode) => (
@@ -98,6 +106,24 @@ const Admin = () => {
             </p>
             <span className="inline-flex items-center gap-1 text-sm text-primary mt-4">
               Set terms <ArrowRight className="w-4 h-4" />
+            </span>
+          </div>
+        </Link>
+        <Link to="/admin/seeds" className="group">
+          <div className="bg-card border border-border rounded-xl p-6 hover:border-primary/40 transition-colors h-full">
+            <SeedsIcon className="w-8 h-8 mb-4" />
+            <h2 className="font-display text-lg font-semibold text-foreground group-hover:text-primary transition-colors">
+              Seeds
+            </h2>
+            <p className="text-sm text-muted-foreground mt-2">
+              {!seedClaims
+                ? 'Set how many Seeds each activity earns, and approve or overrule requests.'
+                : seedClaims === 1
+                  ? '1 request needs your decision.'
+                  : seedClaims + ' requests need your decision.'}
+            </p>
+            <span className="inline-flex items-center gap-1 text-sm text-primary mt-4">
+              Manage <ArrowRight className="w-4 h-4" />
             </span>
           </div>
         </Link>
