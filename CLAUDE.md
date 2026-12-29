@@ -28,7 +28,15 @@ Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern c
 
 - `builder_terms` (migration `20261229150000_builder_terms.sql`) holds the Path A revenue share, Path B monthly fee, currency and Seeds rate (`seeds_per_unit` = Seeds per 1.00 of the currency). Append-only: each save adds a row, the newest is current. Write only through `save_builder_terms()`; members and visitors read through `public_builder_terms()`, which is empty while `show_on_site` is off.
 - The application form (`/builders/apply`, `?path=a|b` preselects) stores `path` and `terms_id`, the version of the terms the applicant saw (migration `20261229160000_application_paths.sql`). It reads `current_builder_terms()`, which ignores `show_on_site`: applicants always see what they agree to. The `guard_builder_application` trigger refuses an outdated `terms_id` (`terms_changed`).
-- Not built: taking payments and a Seeds balance to pay from.
+- Not built: taking payments, and paying the monthly fee with Seeds.
+
+## Seeds
+
+- Migration `20261229170000_seeds.sql`. `seed_entries` is the ledger and a balance is always its sum (`my_seed_balance()`); never store a balance elsewhere. Rows are written only by database functions.
+- Earning (Lazi, 2026-12-29): the people who benefited confirm. A member sends a claim (`claim_seeds()`, the "Earn Seeds" dialog in `MemberCard`). `confirm_by` on the activity says who confirms: `member` (the one who was helped), `audience` (participants open the claim's link or QR code, `/seeds/confirm/:claimId`; enough confirmations credit it) or `admin`. After `admin_due_at` the claim shows up for admins at `/admin/seeds`, who can decide earlier and overrule any decision.
+- In a video call (`SessionSeeds` in `VideoRoom`) the facilitator asks and everyone in the same call gets the question above the video, over a Realtime broadcast that carries only the claim id. It sits beside the Whereby room, not inside it.
+- `settle_seed_claim()` is the only place a claim is decided and Seeds move. Overruling an approval adds a negative ledger row; nothing is edited or deleted. A claim keeps the title, Seeds and number of confirmations needed as they were when it was sent.
+- `seed_activities`: admins set the Seeds per activity; without a number, or switched off, members don't see it. Thanks in chat (`contribution_events`) do not earn Seeds yet.
 
 ## Activity hub (/hub)
 
