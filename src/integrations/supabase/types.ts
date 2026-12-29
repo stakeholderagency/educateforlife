@@ -469,6 +469,7 @@ export type Database = {
           location_kind: string
           remind_1d: boolean
           remind_2h: boolean
+          seed_activity_id: string | null
           series_id: string | null
           updated_at: string
           created_by: string | null
@@ -489,6 +490,7 @@ export type Database = {
           location_kind?: string
           remind_1d?: boolean
           remind_2h?: boolean
+          seed_activity_id?: string | null
           series_id?: string | null
           updated_at?: string
           created_by?: string | null
@@ -509,6 +511,7 @@ export type Database = {
           location_kind?: string
           remind_1d?: boolean
           remind_2h?: boolean
+          seed_activity_id?: string | null
           series_id?: string | null
           updated_at?: string
           created_by?: string | null
