@@ -18,6 +18,7 @@ import GuestEvent from "./pages/GuestEvent";
 import GroupInvite from "./pages/GroupInvite";
 import AdminEventHosts from "./pages/AdminEventHosts";
 import AdminReports from "./pages/AdminReports";
+import AdminBuilderTerms from "./pages/AdminBuilderTerms";
 import WorkGroupPage from "./pages/WorkGroupPage";
 import People from "./pages/People";
 import MobileTabBar from "./components/MobileTabBar";
@@ -74,6 +75,7 @@ const App = () => (
             <Route path="/admin/emails" element={<AdminEmails />} />
             <Route path="/admin/event-hosts" element={<AdminEventHosts />} />
             <Route path="/admin/reports" element={<AdminReports />} />
+            <Route path="/admin/builder-terms" element={<AdminBuilderTerms />} />
             <Route path="/code-of-conduct" element={<CodeOfConduct />} />
             <Route path="/code-of-conduct/draft" element={<Navigate to="/code-of-conduct" replace />} />
             <Route path="/townhall" element={<Townhall />} />
