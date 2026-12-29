@@ -6,6 +6,7 @@ import {
 import { toast } from 'sonner';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import SeedsIcon from '@/components/SeedsIcon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -252,6 +253,12 @@ const EventPage = () => {
                   </p>
                 )}
               </>
+            )}
+
+            {event.seed_activity_id && !over && (
+              <p className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                <SeedsIcon className="h-5 w-5 shrink-0" /> {event.created_by === user?.id ? 'You request' : 'The organiser requests'} Seeds. The people who take part are asked if it was valuable.
+              </p>
             )}
 
             <div className="flex flex-wrap gap-2">

@@ -51,6 +51,7 @@ const AdminApplications = () => {
   const [apps, setApps] = useState<Application[] | null>(null);
   const [people, setPeople] = useState<Map<string, Applicant>>(new Map());
   const [termsById, setTermsById] = useState<Map<number, BuilderTermsVersion>>(new Map());
+  const [paidUntil, setPaidUntil] = useState<Map<string, string>>(new Map());
   const [filter, setFilter] = useState<(typeof filters)[number]['key']>('open');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [decisionMessage, setDecisionMessage] = useState('');
@@ -86,6 +87,8 @@ const AdminApplications = () => {
       const { data: versions } = await supabase.from('builder_terms' as any).select('*').in('id', termIds);
       setTermsById(new Map(((versions ?? []) as unknown as BuilderTermsVersion[]).map((t) => [t.id, t])));
     }
+    const { data: payments } = await supabase.from('builder_fee_payments' as any).select('user_id, period_end').order('period_end');
+    setPaidUntil(new Map(((payments ?? []) as unknown as { user_id: string; period_end: string }[]).map((p) => [p.user_id, p.period_end])));
     const ids = Array.from(new Set((data ?? []).map((a) => a.user_id)));
     if (ids.length) {
       const { data: profs } = await supabase
@@ -286,6 +289,9 @@ const AdminApplications = () => {
               <dl className="grid gap-6 md:grid-cols-2">
                 <Detail label="Path" value={builderPathLabels[selected.path as BuilderPath]} />
                 <Detail label="Agreed to" value={agreedTo(selected)} />
+                {selected.status === 'accepted' && selected.path === 'independent' && (
+                  <Detail label="Monthly fee" value={paidUntil.has(selected.user_id) ? `Paid with Seeds until ${fmt(paidUntil.get(selected.user_id)!)}` : 'No month paid with Seeds yet'} />
+                )}
                 <Detail label="Who they want to help" value={selected.who_you_serve} />
                 <Detail label="Their problem" value={selected.problem} />
                 <Detail label="Listening so far" value={selected.listening_so_far} />
