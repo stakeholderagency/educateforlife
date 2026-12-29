@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import TagField from '@/components/TagField';
 import { HELP_WAYS, HERE_FOR } from '@/lib/chat';
 import { categoryOrder, skills as SKILLS } from '@/data/skills';
+import { WELCOME_QUESTIONS as Q } from '@/lib/welcome';
 import { mustAnswerWelcome } from '@/components/WelcomeGuard';
 
 const MAX_GROW = 5;
@@ -130,18 +131,18 @@ const Welcome = () => {
           </p>
         </div>
 
-        <Question n={1} title="What brings you to Educatefor.Life?" hint="Pick all that fit.">
+        <Question n={1} title={Q.hereFor} hint="Pick all that fit.">
           <div className="flex flex-wrap gap-2">
             {HERE_FOR.map((h) => <Chip key={h.value} on={hereFor.includes(h.value)} onClick={() => toggle(hereFor, setHereFor, h.value)}>{h.label}</Chip>)}
           </div>
         </Question>
 
-        <Question n={2} title="What are you working to achieve?" hint="One to three goals for the next year or so, in your own words.">
+        <Question n={2} title={Q.goals} hint="One to three goals for the next year or so, in your own words.">
           <TagField id="w-goals" label="My goals" max={6} maxChars={120} showCount value={goals} onChange={setGoals}
             placeholder="e.g. Become a confident facilitator who runs learning circles for young people" />
         </Question>
 
-        <Question n={3} title={`Which skills do you want to grow? (up to ${MAX_GROW})`} hint="From the Pathways skills. Members who know them can offer help, and others growing the same skill can learn with you.">
+        <Question n={3} title={`${Q.growing} (up to ${MAX_GROW})`} hint="From the Pathways skills. Members who know them can offer help, and others growing the same skill can learn with you.">
           <div className="relative mb-3">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search skills" className="pl-9" aria-label="Search skills" />
@@ -167,7 +168,7 @@ const Welcome = () => {
           <p className="mt-1.5 text-right text-[11px] text-muted-foreground">{growing.length} / {MAX_GROW}</p>
         </Question>
 
-        <Question n={4} title="How can fellow members best help you?" hint="Pick the kinds of help you would welcome, and add anything specific.">
+        <Question n={4} title={Q.help} hint="Pick the kinds of help you would welcome, and add anything specific.">
           <div className="flex flex-wrap gap-2">
             {HELP_WAYS.map((h) => <Chip key={h.value} on={helpWays.includes(h.value)} onClick={() => toggle(helpWays, setHelpWays, h.value)}>{h.label}</Chip>)}
           </div>
@@ -177,12 +178,12 @@ const Welcome = () => {
           </div>
         </Question>
 
-        <Question n={5} title="What could you offer others?" hint="Help, experience or time you would be glad to give. Optional.">
+        <Question n={5} title={Q.offers} hint="Help, experience or time you would be glad to give. Optional.">
           <TagField id="w-offers" label="I can offer" max={8} value={offers} onChange={setOffers}
             placeholder="e.g. Feedback on pitches" suggestions={['Mentoring', 'Feedback', 'Introductions', 'Facilitation', 'Workshops', 'Coaching']} />
         </Question>
 
-        <Question n={6} title="May we suggest you to fellow members?"
+        <Question n={6} title={Q.matching}
           hint="If yes, members whose goals and skills fit yours may see you as a suggestion, always with the reasons why (for example “Can help you grow Storytelling”). Fellow members only ever see your first name and the first letter of your last name (for example “Anna K.”), in suggestions, chat and the member directory. We only use what you share on your profile, never your messages. You can change this in the Hub at any time.">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Chip on={optIn === true} onClick={() => setOptIn(true)}>Yes, match me with fellow members</Chip>
