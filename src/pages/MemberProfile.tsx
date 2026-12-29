@@ -19,6 +19,8 @@ import MessageButton from '@/components/chat/MessageButton';
 import { hereForLabel } from '@/lib/chat';
 import { shortName } from '@/lib/hub';
 import IntroVideoCard from '@/components/IntroVideoCard';
+import WelcomeAnswers from '@/components/WelcomeAnswers';
+import AdminAccountDetails from '@/components/AdminAccountDetails';
 import MatchingCard from '@/components/MatchingCard';
 import ConnectRequest from '@/components/ConnectRequest';
 import { rememberReturn } from '@/lib/returnTo';
@@ -45,7 +47,7 @@ const typeLabels: Record<MemberType, string> = {
 
 const MemberProfile = () => {
   const { userId } = useParams();
-  const { user, isAdmin, loading: authLoading } = useAuth();
+  const { user, profile: myProfile, isAdmin, loading: authLoading } = useAuth();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -64,12 +66,14 @@ const MemberProfile = () => {
     navigate('/auth', { replace: true });
   }, [authLoading, user, pathname, search, navigate]);
 
+  const viewerId = user?.id;
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !viewerId) return;
+    let current = true;
     const fetchData = async () => {
-      // Use the full profiles table for own profile (includes sensitive fields),
-      // use public_profiles view for other users (excludes phone, referrer_email)
-      const profileQuery = isOwnProfile
+      // The full row for your own profile and for admins (RLS allows both);
+      // other members get the public_profiles view (short names, no phone or referrer_email).
+      const profileQuery = isOwnProfile || isAdmin
         ? supabase.from('profiles').select('*').eq('user_id', userId).single()
         : supabase.from('public_profiles' as any).select('*').eq('user_id', userId).single();
 
@@ -79,6 +83,7 @@ const MemberProfile = () => {
         supabase.from('member_interests').select('*').eq('user_id', userId),
         supabase.from('member_activities').select('*').eq('user_id', userId).order('completed_at', { ascending: false }),
       ]);
+      if (!current) return;
       setProfile(profileRes.data as any);
 
       setWork(workRes.data || []);
@@ -87,7 +92,8 @@ const MemberProfile = () => {
       setLoading(false);
     };
     fetchData();
-  }, [userId]);
+    return () => { current = false; };
+  }, [userId, viewerId, isOwnProfile, isAdmin]);
 
   useEffect(() => {
     if (!user) return;
@@ -119,6 +125,10 @@ const MemberProfile = () => {
   const memberTypes = (profile.member_type as MemberType[] | null) || [];
   const initials = (profile.display_name || profile.full_name || '?').slice(0, 2).toUpperCase();
   const p = profile as any;
+  // The full row has the answers; the view that other members get does not.
+  const full = 'welcome_answered_at' in profile ? profile : null;
+  // Your own card follows the matching switch above it.
+  const answers = full && (isOwnProfile ? myProfile ?? full : isAdmin ? full : null);
 
   return (
     <div className="min-h-screen bg-background">
@@ -150,6 +160,11 @@ const MemberProfile = () => {
                   {isOwnProfile && (
                     <Link to="/profile/setup">
                       <Button variant="ghost" size="sm"><Edit className="w-4 h-4 mr-1" /> Edit</Button>
+                    </Link>
+                  )}
+                  {isAdmin && !isOwnProfile && (
+                    <Link to={`/admin/members/${userId}`}>
+                      <Button variant="ghost" size="sm"><Edit className="w-4 h-4 mr-1" /> Edit as admin</Button>
                     </Link>
                   )}
                 </div>
@@ -220,7 +235,14 @@ const MemberProfile = () => {
             {profile.bio && <p className="text-foreground/80 mt-6 leading-relaxed">{profile.bio}</p>}
           </div>
 
+          {isAdmin && full && <AdminAccountDetails key={full.user_id} profile={full} />}
+
           {isOwnProfile && <MatchingCard className="mb-6" />}
+
+          {answers && (
+            <WelcomeAnswers answers={answers} own={isOwnProfile} className="mb-6"
+              editTo={isOwnProfile ? '/welcome' : `/admin/members/${userId}#answers`} />
+          )}
 
           {userId && (
             <IntroVideoCard

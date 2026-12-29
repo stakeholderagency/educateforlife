@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, MapPin, Calendar, Rocket, GraduationCap, Heart, Briefcase, Archive } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, Calendar, Rocket, GraduationCap, Heart, Briefcase, Archive } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import Navbar from '@/components/Navbar';
 import InviteToConnectDialog from '@/components/InviteToConnectDialog';
 import MemberEmailActivity from '@/components/MemberEmailActivity';
@@ -108,6 +109,11 @@ const LegacyMemberProfile = () => {
                   <Badge variant="outline" className="text-[10px]">
                     <Archive className="w-3 h-3 mr-1" /> Legacy member
                   </Badge>
+                  {isAdmin && (
+                    <Link to={`/admin/members/legacy/${legacy.id}`}>
+                      <Button variant="ghost" size="sm"><Edit className="w-4 h-4 mr-1" /> Edit as admin</Button>
+                    </Link>
+                  )}
                 </div>
                 {isAdmin && legacy.headline && <p className="text-primary font-medium mb-2">{legacy.headline}</p>}
                 <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -141,12 +147,13 @@ const LegacyMemberProfile = () => {
                 This is a legacy member from our previous community platform. They haven't claimed their profile yet, so identifying details are anonymised. Send an invite to connect — if they join, they'll see it.
               </p>
             )}
-            {isAdmin && (legacy.email || legacy.referrer_email || legacy.referrer_name) && (
+            {isAdmin && (
               <div className="mt-6 pt-4 border-t border-border/50 text-sm text-muted-foreground space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-foreground/70">Admin-only details</p>
-                {legacy.email && <p>Email: {legacy.email}</p>}
+                <p>Email: {legacy.email || 'None'}</p>
                 {legacy.referrer_name && <p>Referred by: {legacy.referrer_name}</p>}
                 {legacy.referrer_email && <p>Referrer email: {legacy.referrer_email}</p>}
+                <p>Onboarding questions: not answered yet. They are asked when the member activates their account.</p>
               </div>
             )}
           </div>

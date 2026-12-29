@@ -14,6 +14,12 @@ Recreated 2026-10-28 from the Lovable project `96630f1e-46ba-4a76-9889-a6154b0b1
   - Re-test after any change: `begin; set local role authenticated; set local request.jwt.claims = '{"sub":"<member uuid>","role":"authenticated","email":"x@example.invalid"}'; select count(email) from legacy_members;` must be 0, and `select count(*) from public_profiles` must equal all profiles.
 - Legacy member avatars are rehosted in the `avatars` bucket under `legacy/<id>.<ext>` (done 2026-10-28); no Mighty Networks URLs remain.
 
+## Admins edit members (Lazi, 2026-12-29)
+
+- "Edit as admin" on any profile opens `/admin/members/:userId` or `/admin/members/legacy/:legacyId` (`pages/AdminEditMember.tsx`). Migration `20261230090000_admin_edit_members.sql` gives admins write access to `profiles`, `member_work`, `member_interests` and avatar uploads; only changed fields are sent. The matching consent (`matching_opt_in`) is the member's own and is not editable there.
+- **Emails change only through the `member-account` function** (`admin_set_email`): the login email in `auth.users` (at once, no confirmation mail), `email_contacts` and Brevo; for legacy members `set_legacy_email()`, which also ends open invites. Never write `legacy_members.email` directly.
+- Admins read the full `profiles` row on `/members/:userId`, plus the login email from `admin_member_account()`. The onboarding questions and answers (`WelcomeAnswers`) show to the member and to admins; the question wording lives in `lib/welcome.ts`.
+
 ## Video rooms (Whereby Embedded)
 
 Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern copied from `~/sprinthero` (`whereby.server.ts`, `TeamRoom.tsx`).

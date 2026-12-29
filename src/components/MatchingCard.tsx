@@ -4,12 +4,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { useMatchingChoice } from '@/hooks/useMatchingChoice';
 import MatchingSwitch from '@/components/MatchingSwitch';
-import { helpWayLabel } from '@/lib/chat';
 
 /**
- * The member's own matching choice: opt in or out of being suggested to fellow members,
- * and a short summary of what matching uses (goals, skills to grow, how others can help).
- * Shown on your own profile; the Hub's member card has the switch alone.
+ * The member's own matching choice: opt in or out of being suggested to fellow members.
+ * Shown on your own profile, above the onboarding answers that matching uses (WelcomeAnswers);
+ * the Hub's member card has the switch alone.
  */
 const MatchingCard = ({ className = '' }: { className?: string }) => {
   const { user, profile } = useAuth();
@@ -17,15 +16,6 @@ const MatchingCard = ({ className = '' }: { className?: string }) => {
   if (!user || !profile) return null;
 
   const answered = !!profile.welcome_answered_at;
-  const goals = profile.goals ?? [];
-  const growing = profile.growing_skills ?? [];
-  const help = profile.help_ways ?? [];
-
-  const Line = ({ label, items }: { label: string; items: string[] }) => (
-    <p className="text-sm"><span className="text-muted-foreground">{label}: </span>
-      {items.length ? <span className="text-foreground">{items.join(', ')}</span> : <span className="italic text-muted-foreground">not shared yet</span>}
-    </p>
-  );
 
   return (
     <section className={`rounded-xl border bg-card p-6 ${on ? 'border-primary/40' : 'border-border'} ${className}`} aria-labelledby="matching-title">
@@ -47,23 +37,17 @@ const MatchingCard = ({ className = '' }: { className?: string }) => {
         </div>
       </div>
 
-      {answered ? (
-        <div className="mt-4 space-y-1 border-t border-border pt-4">
-          <Line label="Working to achieve" items={goals} />
-          <Line label="Skills I want to grow" items={growing} />
-          <Line label="Fellow members can help me with" items={help.map(helpWayLabel)} />
-        </div>
-      ) : (
+      {!answered && (
         <div className="mt-4 flex items-start gap-3 rounded-lg bg-primary/10 p-4 text-sm">
           <Sprout className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
           <p>Answer a few quick Pathways questions (about two minutes) so fellow members know what you are working on and how they can best help you.</p>
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link to="/welcome"><Button size="sm" variant={answered ? 'outline' : 'hero'}>{answered ? 'Edit my answers' : 'Answer the questions'}</Button></Link>
+      {(!answered || on) && <div className="mt-4 flex flex-wrap gap-2">
+        {!answered && <Link to="/welcome"><Button size="sm" variant="hero">Answer the questions</Button></Link>}
         {on && <Link to="/people"><Button size="sm" variant="ghost"><Users className="mr-1 h-4 w-4" /> See who fits you</Button></Link>}
-      </div>
+      </div>}
     </section>
   );
 };
