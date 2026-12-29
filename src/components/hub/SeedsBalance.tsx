@@ -38,8 +38,8 @@ const SeedsBalance = ({ userId }: { userId: string }) => {
         </div>
       </div>
       <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
-        Seeds are our way to value what you do for others, such as facilitating a session or mentoring a member. Save them:
-        they will be able to pay your monthly fee on Builders Path B.
+        Seeds are our way to value what you do for others, such as facilitating a session or mentoring a member. They can
+        also pay your monthly fee on Builders Path B.
       </p>
       {toConfirm.map((c) => (
         <Link key={c.id} to={confirmPath(c.id)} className="mt-3 block rounded-lg border border-warm/40 px-3 py-2 text-sm hover:bg-warm/10">

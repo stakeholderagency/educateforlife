@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMatchingChoice } from '@/hooks/useMatchingChoice';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import MatchingSwitch from '@/components/MatchingSwitch';
+import BuilderFee from '@/components/hub/BuilderFee';
 import SeedsBalance from '@/components/hub/SeedsBalance';
 import { initialsOf } from '@/lib/hub';
 import { statusLabels, type ApplicationStatus } from '@/lib/builders';
@@ -34,6 +35,8 @@ const MemberCard = ({ className = '' }: { className?: string }) => {
   const matching = useMatchingChoice();
   // undefined = still loading, null = never applied
   const [application, setApplication] = useState<ApplicationStatus | null | undefined>(undefined);
+  // Counts fee payments made here, so the balance above is read again.
+  const [payments, setPayments] = useState(0);
   const [toReview, setToReview] = useState<number | null>(null);
 
   useEffect(() => {
@@ -67,7 +70,8 @@ const MemberCard = ({ className = '' }: { className?: string }) => {
         </div>
       </div>
 
-      <SeedsBalance userId={user.id} />
+      <SeedsBalance key={payments} userId={user.id} />
+      {isBuilder && <BuilderFee onPaid={() => setPayments((n) => n + 1)} />}
 
       <Row to={`/members/${user.id}`} icon={User} title="My profile" sub="View or edit what members see" />
       {!isBuilder && application !== undefined && (application
