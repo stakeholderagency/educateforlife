@@ -1,4 +1,5 @@
 import type { Enums } from '@/integrations/supabase/types';
+import { type BuilderTerms, formatMoney } from '@/lib/builderTerms';
 
 export type ApplicationStatus = Enums<'builder_application_status'>;
 
@@ -8,6 +9,25 @@ export const statusLabels: Record<ApplicationStatus, string> = {
   accepted: 'Accepted',
   declined: 'Not accepted this time',
   withdrawn: 'Withdrawn',
+};
+
+export type BuilderPath = 'co_creator' | 'independent';
+
+export const builderPathLabels: Record<BuilderPath, string> = {
+  co_creator: 'Path A · Co-creator',
+  independent: 'Path B · Independent',
+};
+
+/** What a path costs in words, from the amounts at /admin/builder-terms. */
+export const pathCost = (path: BuilderPath, terms: BuilderTerms | null) => {
+  if (path === 'independent') {
+    return terms && terms.monthly_fee !== null
+      ? { price: `${formatMoney(terms.monthly_fee, terms.currency)} per month`, note: 'No revenue share. What you earn is yours.' }
+      : { price: 'Monthly membership fee', note: 'The amount is not set yet. We confirm it with you before you start. No revenue share.' };
+  }
+  return terms && terms.revenue_share_percent !== null
+    ? { price: 'Free until you earn', note: `Then ${terms.revenue_share_percent}% of your revenue. No revenue, no share.` }
+    : { price: 'Free until you earn', note: 'Then a small revenue share. The percentage is not set yet. We agree it with you before you start.' };
 };
 
 export const ventureStages = [
@@ -37,6 +57,7 @@ export const applicationErrorMessage = (message: string | undefined) => {
   if (message.includes('profile_incomplete')) return 'Please complete your profile before you apply.';
   if (message.includes('already_builder')) return 'You are already a Builder.';
   if (message.includes('builder_applications_one_open')) return 'You already have an open application.';
+  if (message.includes('terms_changed')) return 'The amounts changed while you were filling in the form. Please check them and agree again.';
   if (message.includes('check constraint')) return 'Please check the required fields: each needs at least 10 characters.';
   return message;
 };
