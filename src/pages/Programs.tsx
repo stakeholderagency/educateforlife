@@ -71,8 +71,6 @@ const builderPaths = [
   },
 ];
 
-const PATH_B_EMAIL = 'mailto:support@educatefor.life?subject=Builders%20Path%20B';
-
 /** Puts the real amounts in the price lines once an admin shows them (/admin/builder-terms). */
 const priceLines = (path: (typeof builderPaths)[number], terms: BuilderTerms | null) => {
   if (path.id === 'path-a' && terms && terms.revenue_share_percent !== null) {
@@ -352,19 +350,19 @@ const Programs = () => {
                     <h3 className="text-xl font-display font-semibold mb-3">How to join</h3>
                     <p className="text-muted-foreground leading-relaxed mb-6">
                       Builders is open by application to Pathways members. Start in Pathways, grow your skills and get
-                      to know the community. When you are ready to build, choose your path. The application form is for Path
-                      A. For Path B, write to us and we will take it from there.
+                      to know the community. When you are ready to build, choose your path
+                      and apply.
                     </p>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                       <Button variant="hero" size="lg" asChild>
-                        <Link to={user ? '/builders/apply' : '/auth'}>
+                        <Link to={!user ? '/auth' : isBuilder ? '/builders/apply' : '/builders/apply?path=a'}>
                           {isBuilder ? 'You are a Builder' : user ? 'Apply for Path A' : 'Join Pathways to apply'}
                           <ArrowRight className="ml-2 w-4 h-4" />
                         </Link>
                       </Button>
-                      {!isBuilder && (
+                      {user && !isBuilder && (
                         <Button variant="heroOutline" size="lg" asChild>
-                          <a href={PATH_B_EMAIL}>Ask about Path B</a>
+                          <Link to="/builders/apply?path=b">Apply for Path B</Link>
                         </Button>
                       )}
                     </div>

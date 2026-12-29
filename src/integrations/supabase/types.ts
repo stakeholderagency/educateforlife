@@ -53,6 +53,8 @@ export type Database = {
           id: string
           links: string | null
           listening_so_far: string | null
+          membership_fee_ack: boolean
+          path: string
           problem: string
           revenue_share_ack: boolean
           review_note: string | null
@@ -62,6 +64,7 @@ export type Database = {
           strengths: string
           submitted_at: string
           teach_topic: string | null
+          terms_id: number | null
           updated_at: string
           user_id: string
           venture_stage: string
@@ -81,8 +84,10 @@ export type Database = {
           id?: string
           links?: string | null
           listening_so_far?: string | null
+          membership_fee_ack?: boolean
+          path?: string
           problem: string
-          revenue_share_ack: boolean
+          revenue_share_ack?: boolean
           review_note?: string | null
           reviewed_at?: string | null
           reviewer_id?: string | null
@@ -90,6 +95,7 @@ export type Database = {
           strengths: string
           submitted_at?: string
           teach_topic?: string | null
+          terms_id?: number | null
           updated_at?: string
           user_id: string
           venture_stage?: string
@@ -109,6 +115,8 @@ export type Database = {
           id?: string
           links?: string | null
           listening_so_far?: string | null
+          membership_fee_ack?: boolean
+          path?: string
           problem?: string
           revenue_share_ack?: boolean
           review_note?: string | null
@@ -118,6 +126,7 @@ export type Database = {
           strengths?: string
           submitted_at?: string
           teach_topic?: string | null
+          terms_id?: number | null
           updated_at?: string
           user_id?: string
           venture_stage?: string

@@ -27,6 +27,13 @@ export const feeInSeeds = (t: Pick<BuilderTerms, 'monthly_fee' | 'seeds_per_unit
   return Math.ceil((Math.round(t.monthly_fee * 100) * Math.round(t.seeds_per_unit * 10000)) / 1_000_000);
 };
 
+/** The current terms with their id, for a signed-in applicant. Null when nothing is set yet; throws if it cannot be read. */
+export const loadCurrentBuilderTerms = async (): Promise<(BuilderTerms & { id: number }) | null> => {
+  const { data, error } = await supabase.rpc('current_builder_terms' as any);
+  if (error) throw error;
+  return (data as unknown as (BuilderTerms & { id: number })[] | null)?.[0] ?? null;
+};
+
 /** The amounts shown on /programs, or null while an admin keeps them hidden. */
 export const loadPublicBuilderTerms = async (): Promise<BuilderTerms | null> => {
   const { data } = await supabase.rpc('public_builder_terms' as any);

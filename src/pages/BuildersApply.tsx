@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, CheckCircle2, Hammer, Loader2, X } from 'lucide-react';
 import Navbar from '@/components/Navbar';
@@ -16,16 +16,29 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 import { skills, categoryOrder } from '@/data/skills';
 import {
+  type BuilderPath,
   MAX_FOCUS_SKILLS,
   applicationErrorMessage,
+  builderPathLabels,
   crewStatuses,
+  pathCost,
   statusLabels,
   ventureStages,
 } from '@/lib/builders';
+import { type BuilderTerms, loadCurrentBuilderTerms } from '@/lib/builderTerms';
 
 type Application = Tables<'builder_applications'>;
 
+type CurrentTerms = (BuilderTerms & { id: number }) | null;
+
+const pathSummaries: Record<BuilderPath, string> = {
+  co_creator: 'Your business adds value to the Educatefor.Life ecosystem and fits naturally within it.',
+  independent:
+    'Your business stays fully independent, with access to the Educatefor.Life Sprint, our services, community activities and programs for business professionals.',
+};
+
 type FormState = {
+  path: BuilderPath | null;
   who_you_serve: string;
   problem: string;
   listening_so_far: string;
@@ -40,10 +53,12 @@ type FormState = {
   will_teach: boolean;
   teach_topic: string;
   links: string;
-  revenue_share_ack: boolean;
+  /** Agreement to the chosen path's cost. Cleared when the path or the amounts change. */
+  cost_ack: boolean;
 };
 
 const emptyForm: FormState = {
+  path: null,
   who_you_serve: '',
   problem: '',
   listening_so_far: '',
@@ -58,10 +73,11 @@ const emptyForm: FormState = {
   will_teach: false,
   teach_topic: '',
   links: '',
-  revenue_share_ack: false,
+  cost_ack: false,
 };
 
 const fromApplication = (a: Application): FormState => ({
+  path: a.path as BuilderPath,
   who_you_serve: a.who_you_serve,
   problem: a.problem,
   listening_so_far: a.listening_so_far ?? '',
@@ -76,7 +92,7 @@ const fromApplication = (a: Application): FormState => ({
   will_teach: a.will_teach,
   teach_topic: a.teach_topic ?? '',
   links: a.links ?? '',
-  revenue_share_ack: a.revenue_share_ack,
+  cost_ack: a.path === 'independent' ? a.membership_fee_ack : a.revenue_share_ack,
 });
 
 const MIN = 10;
@@ -116,6 +132,9 @@ const BuildersApply = () => {
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [skillToAdd, setSkillToAdd] = useState('');
+  const [params] = useSearchParams();
+  // undefined while loading, 'failed' if the amounts could not be read
+  const [terms, setTerms] = useState<CurrentTerms | undefined | 'failed'>(undefined);
 
   useEffect(() => {
     if (!authLoading && !user) navigate('/auth', { replace: true });
@@ -140,6 +159,27 @@ const BuildersApply = () => {
     load();
   }, [user]);
 
+  const loadTerms = async () => {
+    try {
+      setTerms(await loadCurrentBuilderTerms());
+    } catch {
+      setTerms('failed');
+    }
+  };
+
+  useEffect(() => {
+    if (user) loadTerms();
+  }, [user]);
+
+  // "Apply for Path B" on the programs page arrives with that path chosen.
+  useEffect(() => {
+    const wanted = { a: 'co_creator', b: 'independent' }[params.get('path') ?? ''] as BuilderPath | undefined;
+    if (wanted) setForm((f) => (f.path ? f : { ...f, path: wanted }));
+  }, [params]);
+
+  const termsReady = terms !== undefined && terms !== 'failed';
+  const shownTerms = termsReady ? (terms as CurrentTerms) : null;
+
   const latest = applications?.[0] ?? null;
   const open = latest && (latest.status === 'submitted' || latest.status === 'in_review') ? latest : null;
   // A first application shows the form straight away; after a decision or a
@@ -152,13 +192,16 @@ const BuildersApply = () => {
   const skillName = useMemo(() => new Map(skills.map((s) => [s.slug, s.name])), []);
 
   const missing = [
+    !form.path && 'your path',
     form.who_you_serve.trim().length < MIN && 'who you want to help',
     form.problem.trim().length < MIN && 'their problem',
     form.strengths.trim().length < MIN && 'your strengths',
-    !form.revenue_share_ack && 'the revenue-share agreement',
+    !!form.path && !form.cost_ack && 'your agreement to the cost',
   ].filter(Boolean) as string[];
 
   const payload = () => ({
+    path: form.path ?? undefined,
+    terms_id: shownTerms?.id ?? null,
     who_you_serve: form.who_you_serve.trim(),
     problem: form.problem.trim(),
     listening_so_far: nullIfBlank(form.listening_so_far),
@@ -173,11 +216,12 @@ const BuildersApply = () => {
     will_teach: form.will_teach,
     teach_topic: form.will_teach ? nullIfBlank(form.teach_topic) : null,
     links: nullIfBlank(form.links),
-    revenue_share_ack: form.revenue_share_ack,
+    revenue_share_ack: form.path === 'co_creator' && form.cost_ack,
+    membership_fee_ack: form.path === 'independent' && form.cost_ack,
   });
 
   const submit = async () => {
-    if (!user || missing.length) return;
+    if (!user || missing.length || !termsReady) return;
     setSaving(true);
     const { error } =
       editing && open
@@ -185,6 +229,10 @@ const BuildersApply = () => {
         : await supabase.from('builder_applications').insert({ ...payload(), user_id: user.id });
     setSaving(false);
     if (error) {
+      if (error.message.includes('terms_changed')) {
+        set('cost_ack', false);
+        loadTerms();
+      }
       toast({ title: 'Could not send your application', description: applicationErrorMessage(error.message), variant: 'destructive' });
       return;
     }
@@ -210,12 +258,14 @@ const BuildersApply = () => {
 
   const startEdit = () => {
     if (!open) return;
-    setForm(fromApplication(open));
+    const saved = fromApplication(open);
+    // Amounts changed since they applied: they need to agree to the new ones.
+    setForm({ ...saved, cost_ack: saved.cost_ack && open.terms_id === (shownTerms?.id ?? null) });
     setEditing(true);
   };
 
   const startNew = () => {
-    setForm(latest ? { ...fromApplication(latest), revenue_share_ack: false } : emptyForm);
+    setForm(latest ? { ...fromApplication(latest), cost_ack: false } : emptyForm);
     setEditing(false);
     setDrafting(true);
   };
@@ -304,6 +354,7 @@ const BuildersApply = () => {
         {latest.reviewed_at &&
           ` · decided ${new Date(latest.reviewed_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`}
       </p>
+      <p className="mb-4">{builderPathLabels[latest.path as BuilderPath]}</p>
       {latest.status === 'submitted' && (
         <p className="text-muted-foreground mb-6">
           Thank you. Your application is waiting for review. You can still change it until a reviewer picks it up.
@@ -321,7 +372,7 @@ const BuildersApply = () => {
       <div className="flex flex-wrap gap-3">
         {latest.status === 'submitted' && (
           <>
-            <Button variant="outline" onClick={startEdit} disabled={saving}>
+            <Button variant="outline" onClick={startEdit} disabled={saving || !termsReady}>
               Edit application
             </Button>
             <Button variant="ghost" onClick={withdraw} disabled={saving}>
@@ -346,6 +397,52 @@ const BuildersApply = () => {
       {drafting && (
         <p className="text-sm text-muted-foreground">We have filled in your last application to save you time. Change anything you like.</p>
       )}
+
+      <fieldset>
+        <legend className="text-xl font-display font-semibold mb-2">
+          Choose your path<span className="text-primary"> *</span>
+        </legend>
+        <p className="text-sm text-muted-foreground mb-4">You can change this until a reviewer picks up your application.</p>
+        {terms === 'failed' ? (
+          <div className="rounded-xl border border-border bg-card p-6">
+            <p className="mb-4">The costs could not be loaded, so you cannot send the application yet.</p>
+            <Button type="button" variant="outline" onClick={loadTerms}>
+              Try again
+            </Button>
+          </div>
+        ) : terms === undefined ? (
+          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {(Object.keys(builderPathLabels) as BuilderPath[]).map((path) => {
+              const cost = pathCost(path, terms);
+              const chosen = form.path === path;
+              return (
+                <label
+                  key={path}
+                  className={`flex gap-3 cursor-pointer rounded-xl border p-5 transition-colors ${
+                    chosen ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/40'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="path"
+                    className="mt-1 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                    checked={chosen}
+                    onChange={() => setForm((f) => ({ ...f, path, cost_ack: false }))}
+                  />
+                  <span>
+                    <span className="block font-display font-semibold">{builderPathLabels[path]}</span>
+                    <span className="block text-sm text-muted-foreground mt-1 mb-4">{pathSummaries[path]}</span>
+                    <span className="block text-lg font-display font-semibold">{cost.price}</span>
+                    <span className="block text-sm text-muted-foreground">{cost.note}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </fieldset>
 
       <section className="space-y-6">
         <h2 className="text-xl font-display font-semibold">1. The people you want to help</h2>
@@ -488,35 +585,36 @@ const BuildersApply = () => {
         </Field>
       </section>
 
-      <section className="rounded-xl border border-warm/30 bg-warm/5 p-6 space-y-3">
-        <h2 className="text-lg font-display font-semibold">We grow when you grow</h2>
-        <p className="text-muted-foreground leading-relaxed">
-          This application is for Path A, for co-creators. You pay no membership fee. Instead, you share a small part of
-          the revenue your microbusiness earns, only for as long as you are a Builder. If you have not earned anything yet,
-          you pay nothing. The exact terms are agreed with you before you start.
-        </p>
-        <p className="text-muted-foreground leading-relaxed">
-          Want to stay independent and pay a monthly fee instead?{' '}
-          <a href="mailto:support@educatefor.life?subject=Builders%20Path%20B" className="text-primary hover:underline">
-            Ask us about Path B
-          </a>
-          .
-        </p>
-        <label className="flex items-start gap-3 cursor-pointer">
-          <input
-            type="checkbox"
-            className="mt-1 h-4 w-4 accent-[hsl(var(--primary))]"
-            checked={form.revenue_share_ack}
-            onChange={(e) => set('revenue_share_ack', e.target.checked)}
-          />
-          <span>
-            I understand and agree to this revenue-share principle. <span className="text-primary">*</span>
-          </span>
-        </label>
-      </section>
+      {form.path && termsReady && (
+        <section className="rounded-xl border border-warm/30 bg-warm/5 p-6 space-y-3">
+          <h2 className="text-lg font-display font-semibold">What you agree to</h2>
+          <p className="text-muted-foreground leading-relaxed">
+            {builderPathLabels[form.path]}: {pathCost(form.path, shownTerms).price}. {pathCost(form.path, shownTerms).note}
+          </p>
+          <p className="text-muted-foreground leading-relaxed">
+            {form.path === 'co_creator'
+              ? 'You share revenue only for as long as you are a Builder.'
+              : 'You pay nothing when you apply.'}
+          </p>
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 accent-[hsl(var(--primary))]"
+              checked={form.cost_ack}
+              onChange={(e) => set('cost_ack', e.target.checked)}
+            />
+            <span>
+              {form.path === 'co_creator'
+                ? 'I understand and agree to the revenue share.'
+                : 'I understand and agree to the monthly membership fee.'}{' '}
+              <span className="text-primary">*</span>
+            </span>
+          </label>
+        </section>
+      )}
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-        <Button type="submit" variant="hero" size="lg" disabled={saving || missing.length > 0}>
+        <Button type="submit" variant="hero" size="lg" disabled={saving || missing.length > 0 || !termsReady}>
           {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
           {editing ? 'Save changes' : 'Send application'}
         </Button>

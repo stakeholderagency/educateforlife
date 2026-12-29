@@ -13,7 +13,8 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 import { skills } from '@/data/skills';
-import { type ApplicationStatus, crewStatuses, labelFor, statusLabels, ventureStages } from '@/lib/builders';
+import { type ApplicationStatus, type BuilderPath, builderPathLabels, crewStatuses, labelFor, pathCost, statusLabels, ventureStages } from '@/lib/builders';
+import type { BuilderTermsVersion } from '@/lib/builderTerms';
 
 type Application = Tables<'builder_applications'>;
 type Applicant = Pick<
@@ -49,6 +50,7 @@ const AdminApplications = () => {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [apps, setApps] = useState<Application[] | null>(null);
   const [people, setPeople] = useState<Map<string, Applicant>>(new Map());
+  const [termsById, setTermsById] = useState<Map<number, BuilderTermsVersion>>(new Map());
   const [filter, setFilter] = useState<(typeof filters)[number]['key']>('open');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [decisionMessage, setDecisionMessage] = useState('');
@@ -79,6 +81,11 @@ const AdminApplications = () => {
       return;
     }
     setApps(data ?? []);
+    const termIds = Array.from(new Set((data ?? []).map((a) => a.terms_id).filter((id): id is number => id !== null)));
+    if (termIds.length) {
+      const { data: versions } = await supabase.from('builder_terms' as any).select('*').in('id', termIds);
+      setTermsById(new Map(((versions ?? []) as unknown as BuilderTermsVersion[]).map((t) => [t.id, t])));
+    }
     const ids = Array.from(new Set((data ?? []).map((a) => a.user_id)));
     if (ids.length) {
       const { data: profs } = await supabase
@@ -133,6 +140,17 @@ const AdminApplications = () => {
       description: status === 'in_review' ? undefined : 'No email is sent yet: let the applicant know yourself.',
     });
     await load();
+  };
+
+  /** The cost as the applicant saw it, which may differ from today's terms. */
+  const agreedTo = (a: Application) => {
+    if (a.terms_id === null) {
+      return a.path === 'independent' ? 'A monthly fee, no amount shown' : 'A revenue share, no percentage shown';
+    }
+    const terms = termsById.get(a.terms_id);
+    if (!terms) return 'The amounts could not be loaded';
+    const cost = pathCost(a.path as BuilderPath, terms);
+    return `${cost.price}. ${cost.note}`;
   };
 
   const nameOf = (id: string) => {
@@ -229,6 +247,7 @@ const AdminApplications = () => {
                     <span>·</span>
                     <span>{statusLabels[a.status]}</span>
                   </div>
+                  <div className="text-xs text-warm mt-1">{builderPathLabels[a.path as BuilderPath]}</div>
                 </button>
               </li>
             ))}
@@ -265,6 +284,8 @@ const AdminApplications = () => {
               </div>
 
               <dl className="grid gap-6 md:grid-cols-2">
+                <Detail label="Path" value={builderPathLabels[selected.path as BuilderPath]} />
+                <Detail label="Agreed to" value={agreedTo(selected)} />
                 <Detail label="Who they want to help" value={selected.who_you_serve} />
                 <Detail label="Their problem" value={selected.problem} />
                 <Detail label="Listening so far" value={selected.listening_so_far} />
@@ -281,7 +302,6 @@ const AdminApplications = () => {
                 />
                 <Detail label="Would teach" value={selected.will_teach ? selected.teach_topic || 'Yes' : null} />
                 <Detail label="Links" value={selected.links} />
-                <Detail label="Revenue-share principle" value={selected.revenue_share_ack ? 'Agreed' : 'Not agreed'} />
               </dl>
 
               <div className="border-t border-border pt-6 space-y-4">
