@@ -27,7 +27,8 @@ Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern c
 ## Builders terms (`/admin/builder-terms`)
 
 - `builder_terms` (migration `20261229150000_builder_terms.sql`) holds the Path A revenue share, Path B monthly fee, currency and Seeds rate (`seeds_per_unit` = Seeds per 1.00 of the currency). Append-only: each save adds a row, the newest is current. Write only through `save_builder_terms()`; members and visitors read through `public_builder_terms()`, which is empty while `show_on_site` is off.
-- Not built: taking payments, a Seeds balance to pay from, and choosing Path B in the application form.
+- The application form (`/builders/apply`, `?path=a|b` preselects) stores `path` and `terms_id`, the version of the terms the applicant saw (migration `20261229160000_application_paths.sql`). It reads `current_builder_terms()`, which ignores `show_on_site`: applicants always see what they agree to. The `guard_builder_application` trigger refuses an outdated `terms_id` (`terms_changed`).
+- Not built: taking payments and a Seeds balance to pay from.
 
 ## Activity hub (/hub)
 
