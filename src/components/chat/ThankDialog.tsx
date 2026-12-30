@@ -42,7 +42,7 @@ const ThankDialog = ({ roomId, initial, onClose }: { roomId: string; initial?: P
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Thank a member</DialogTitle>
-          <DialogDescription>Your thank-you is posted here for everyone to see, and counts towards their Seeds.</DialogDescription>
+          <DialogDescription>Your thank-you is posted here for everyone to see.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">

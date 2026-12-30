@@ -14,7 +14,7 @@ const errorText = (message: string) => {
 };
 
 /** The Path B monthly fee and paying it with Seeds. Shows nothing for everyone else. */
-const BuilderFee = ({ onPaid }: { onPaid: () => void }) => {
+const BuilderFee = ({ onPaid, legacy = false }: { onPaid: () => void; legacy?: boolean }) => {
   const [fee, setFee] = useState<Fee | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
@@ -34,6 +34,9 @@ const BuilderFee = ({ onPaid }: { onPaid: () => void }) => {
   const ahead = (new Date(fee.next_start).getTime() - new Date(today).getTime()) / 86_400_000 > 31;
   const short = fee.seeds !== null && balance !== null ? fee.seeds - balance : 0;
 
+  // Legacy members don't earn Seeds: paying with them only comes up when they still have enough.
+  const inSeeds = !!fee.seeds && (!legacy || (balance !== null && short <= 0));
+
   const pay = async () => {
     setBusy(true);
     const { data, error } = await seedRpc('pay_builder_fee_with_seeds', { _seeds: fee.seeds });
@@ -52,12 +55,12 @@ const BuilderFee = ({ onPaid }: { onPaid: () => void }) => {
       <p className="font-medium">Path B monthly fee</p>
       <p className="text-[13px] text-muted-foreground">
         {fee.monthly_fee === null || !fee.currency ? 'The amount is not set yet.' : formatMoney(fee.monthly_fee, fee.currency)}
-        {!!fee.seeds && ` or ${formatSeeds(fee.seeds)} Seeds`}
+        {inSeeds && ` or ${formatSeeds(fee.seeds ?? 0)} Seeds`}
       </p>
       <p className={`mt-1 text-[13px] ${paid ? 'text-primary' : 'text-muted-foreground'}`}>
         {paid ? `Paid until ${seedDate(fee.paid_until!)}` : fee.paid_until ? `Your last month ended ${seedDate(fee.paid_until)}` : 'No month paid yet'}
       </p>
-      {!!fee.seeds && !ahead && (short > 0
+      {inSeeds && !ahead && (short > 0
         ? <p className="mt-2 text-[13px] text-muted-foreground">You need {formatSeeds(short)} more Seeds to pay {paid ? 'the next month' : 'a month'}.</p>
         : balance !== null && <Button size="sm" variant="outline" className="mt-3 w-full" onClick={() => setOpen(true)}>{paid ? 'Pay the next month' : 'Pay'} with Seeds</Button>)}
 

@@ -9,6 +9,7 @@ import MatchingSwitch from '@/components/MatchingSwitch';
 import BuilderFee from '@/components/hub/BuilderFee';
 import SeedsBalance from '@/components/hub/SeedsBalance';
 import { initialsOf } from '@/lib/hub';
+import { isLegacyMember } from '@/lib/legacy';
 import { statusLabels, type ApplicationStatus } from '@/lib/builders';
 
 const ROW = 'group flex min-h-[52px] items-center gap-3 border-t border-border/70 py-2';
@@ -70,8 +71,8 @@ const MemberCard = ({ className = '' }: { className?: string }) => {
         </div>
       </div>
 
-      <SeedsBalance key={payments} userId={user.id} />
-      {isBuilder && <BuilderFee onPaid={() => setPayments((n) => n + 1)} />}
+      <SeedsBalance key={payments} userId={user.id} legacy={isLegacyMember(profile)} />
+      {isBuilder && <BuilderFee legacy={isLegacyMember(profile)} onPaid={() => setPayments((n) => n + 1)} />}
 
       <Row to={`/members/${user.id}`} icon={User} title="My profile" sub="View or edit what members see" />
       {!isBuilder && application !== undefined && (application
