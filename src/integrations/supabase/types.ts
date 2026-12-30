@@ -1265,6 +1265,8 @@ export type Database = {
           matching_opt_in: boolean
           matching_opt_in_at: string | null
           growing_skills: string[]
+          contribute_activities: string[]
+          contribute_note: string | null
           help_ways: string[]
           welcome_answered_at: string | null
           avatar_url: string | null
@@ -1306,6 +1308,8 @@ export type Database = {
           matching_opt_in?: boolean
           matching_opt_in_at?: string | null
           growing_skills?: string[]
+          contribute_activities?: string[]
+          contribute_note?: string | null
           help_ways?: string[]
           welcome_answered_at?: string | null
           avatar_url?: string | null
@@ -1347,6 +1351,8 @@ export type Database = {
           matching_opt_in?: boolean
           matching_opt_in_at?: string | null
           growing_skills?: string[]
+          contribute_activities?: string[]
+          contribute_note?: string | null
           help_ways?: string[]
           welcome_answered_at?: string | null
           avatar_url?: string | null
