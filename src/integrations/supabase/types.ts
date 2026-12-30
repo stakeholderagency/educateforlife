@@ -1636,6 +1636,7 @@ export type Database = {
       }
     }
     Functions: {
+      admin_member_emails: { Args: never; Returns: { user_id: string; email: string | null }[] }
       admin_member_account: { Args: { _user_id: string }; Returns: { email: string | null; last_sign_in_at: string | null }[] }
       chat_overview: {
         Args: never

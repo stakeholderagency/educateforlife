@@ -7,12 +7,15 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { motion } from 'framer-motion';
-import { Search, MapPin, Rocket, GraduationCap, Heart, Briefcase, Users, Mail, CheckSquare, Send, X } from 'lucide-react';
+import { Search, MapPin, Rocket, GraduationCap, Heart, Briefcase, Users, Mail, CheckSquare, Merge, Send, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Enums } from '@/integrations/supabase/types';
 import Navbar from '@/components/Navbar';
 import LegacyInviteDialog from '@/components/LegacyInviteDialog';
 import BulkInviteDialog, { type BulkRecipient } from '@/components/BulkInviteDialog';
+import MergeMembersDialog from '@/components/MergeMembersDialog';
+import DeleteMembersDialog from '@/components/DeleteMembersDialog';
+import { MAX_MERGE, duplicateGroups, type MemberRef } from '@/lib/memberDuplicates';
 import { emailStatusLabel, emailStatusTone } from '@/lib/memberEmails';
 
 type MemberType = Enums<'member_type'>;
@@ -37,6 +40,8 @@ interface UnifiedMember {
   is_active: boolean;
   /** Activated Legacy account (lifelong Legacy privileges). */
   is_legacy_member: boolean;
+  /** Admins only, while merging or deleting: accounts the directory leaves out, and why. */
+  not_listed?: string;
 }
 
 const typeIcons: Record<MemberType, typeof Rocket> = {
@@ -52,6 +57,30 @@ const typeLabels: Record<MemberType, string> = {
   learner: 'Lifelong Learner',
   professional: 'Professional',
 };
+
+const fromProfile = (p: any): UnifiedMember => ({
+  id: p.id,
+  display_name: p.display_name,
+  full_name: p.full_name,
+  first_name: p.first_name,
+  last_name: p.last_name,
+  headline: p.headline,
+  bio: p.bio,
+  avatar_url: p.avatar_url,
+  location_city: p.location_city,
+  location_country: p.location_country,
+  member_type: p.member_type as MemberType[] | null,
+  skills: p.skills,
+  user_id: p.user_id,
+  join_date: p.join_date,
+  is_legacy: false,
+  is_active: true,
+  is_legacy_member: !!p.is_legacy_member,
+});
+
+const memberName = (p: UnifiedMember) =>
+  p.display_name || p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim();
+const refOf = (p: UnifiedMember): MemberRef => (p.user_id ? `user:${p.user_id}` : `legacy:${p.id}`);
 
 const Members = () => {
   const { user } = useAuth();
@@ -71,6 +100,14 @@ const Members = () => {
   const [lastEmail, setLastEmail] = useState<Record<string, { subject: string; sent_at: string; status: string }>>({});
   // Admin only: pick members, then write one email to everyone selected.
   const [selectMode, setSelectMode] = useState(false);
+  // Admin only: pick duplicates to merge, or records to delete.
+  const [manageMode, setManageMode] = useState(false);
+  const [duplicatesOnly, setDuplicatesOnly] = useState(false);
+  const [notListed, setNotListed] = useState<UnifiedMember[]>([]);
+  const [accountEmail, setAccountEmail] = useState<Record<string, string>>({});
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [version, setVersion] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [inviteFilter, setInviteFilter] = useState<string>('all');
@@ -127,7 +164,24 @@ const Members = () => {
       }
       setLastEmail(map);
     })();
-  }, [isAdmin]);
+  }, [isAdmin, version]);
+
+  // Login addresses and the accounts the directory leaves out: only needed for merging and deleting.
+  useEffect(() => {
+    if (!isAdmin || !manageMode) return;
+    supabase.rpc('admin_member_emails').then(({ data }) => {
+      setAccountEmail(Object.fromEntries((data || []).filter((r) => r.email).map((r) => [r.user_id, r.email!])));
+    });
+    supabase
+      .from('public_profiles' as any)
+      .select('*')
+      .or('onboarding_completed.eq.false,directory_removed_at.not.is.null')
+      .then(({ data }) => setNotListed(((data || []) as any[]).map((p) => ({
+        ...fromProfile(p),
+        is_active: false,
+        not_listed: p.directory_removed_at ? 'Hidden from directory' : 'Signup not finished',
+      }))));
+  }, [isAdmin, manageMode, version]);
 
   useEffect(() => {
     if (!user) { setIsAdmin(false); return; }
@@ -157,25 +211,7 @@ const Members = () => {
       const profilesData = (profilesRes.data || []) as any[];
 
       // Removed members are hidden by the view, except for admins and the member themselves.
-      const profileMembers: UnifiedMember[] = profilesData.filter((p: any) => !p.directory_removed_at).map((p: any) => ({
-        id: p.id,
-        display_name: p.display_name,
-        full_name: p.full_name,
-        first_name: p.first_name,
-        last_name: p.last_name,
-        headline: p.headline,
-        bio: p.bio,
-        avatar_url: p.avatar_url,
-        location_city: p.location_city,
-        location_country: p.location_country,
-        member_type: p.member_type as MemberType[] | null,
-        skills: p.skills,
-        user_id: p.user_id,
-        join_date: p.join_date,
-        is_legacy: false,
-        is_active: true,
-        is_legacy_member: !!p.is_legacy_member,
-      }));
+      const profileMembers: UnifiedMember[] = profilesData.filter((p: any) => !p.directory_removed_at).map(fromProfile);
 
       const legacyMembers: UnifiedMember[] = (legacyRes.data || []).map((l: any) => ({
         id: l.id,
@@ -201,19 +237,26 @@ const Members = () => {
       setLoading(false);
     };
     fetchMembers();
-  }, []);
+  }, [version]);
 
   const countries = Array.from(
     new Set(members.map((m) => m.location_country).filter(Boolean) as string[])
   ).sort();
 
-  const filtered = members.filter((p) => {
+  const emailOf = (p: UnifiedMember) => (p.user_id ? accountEmail[p.user_id] : legacyEmail[p.id]);
+  const everyone = manageMode ? [...members, ...notListed] : members;
+  // Same name (in any order, ignoring accents and capitals) or same email address.
+  const groups = manageMode ? duplicateGroups(everyone.map((p) => ({ id: p.id, name: memberName(p), email: emailOf(p) }))) : {};
+
+  const filtered = everyone.filter((p) => {
+    if (manageMode && duplicatesOnly && groups[p.id] === undefined) return false;
     const name = p.display_name || p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim();
     const matchesSearch =
       !search ||
       name.toLowerCase().includes(search.toLowerCase()) ||
       (p.headline || '').toLowerCase().includes(search.toLowerCase()) ||
       (p.bio || '').toLowerCase().includes(search.toLowerCase()) ||
+      (manageMode && (emailOf(p) || '').toLowerCase().includes(search.toLowerCase())) ||
       (p.skills || []).some((s) => s.toLowerCase().includes(search.toLowerCase()));
     const matchesType = typeFilter === 'all' || (p.member_type && p.member_type.includes(typeFilter as MemberType));
     const matchesCountry = countryFilter === 'all' || p.location_country === countryFilter;
@@ -225,6 +268,13 @@ const Members = () => {
       (inviteFilter === 'active' && p.is_active);
     return matchesSearch && matchesType && matchesCountry && matchesInvite;
   });
+  // Keep the records of one person next to each other.
+  if (manageMode && duplicatesOnly) filtered.sort((a, b) => groups[a.id] - groups[b.id]);
+
+  const picked = manageMode
+    ? everyone.filter((p) => selected.has(p.id)).map((p) => ({ ref: refOf(p), name: memberName(p) || emailOf(p) || 'No name', email: emailOf(p) }))
+    : [];
+  const pickedDone = () => { setSelected(new Set()); setVersion((v) => v + 1); };
 
   // Who can get a Legacy invite: legacy rows with an email that has not unsubscribed or bounced.
   const canInvite = (p: UnifiedMember) => p.is_legacy && !!legacyEmail[p.id] && !emailBlock[p.id];
@@ -307,10 +357,40 @@ const Members = () => {
 
           {isAdmin && (
             <div className="flex flex-wrap items-center gap-3 mb-6 -mt-4 text-sm">
-              {!selectMode ? (
+              {manageMode ? (
+                <>
+                  <span className="text-foreground font-medium">{selected.size} selected</span>
+                  {selected.size > 0 && (
+                    <button type="button" className="text-muted-foreground hover:underline" onClick={() => setSelected(new Set())}>
+                      Clear
+                    </button>
+                  )}
+                  <Button variant="hero" size="sm" disabled={picked.length < 2 || picked.length > MAX_MERGE} onClick={() => setMergeOpen(true)}>
+                    <Merge className="w-4 h-4 mr-2" /> Merge
+                  </Button>
+                  <Button variant="outline" size="sm" disabled={picked.length === 0} onClick={() => setDeleteOpen(true)}>
+                    <Trash2 className="w-4 h-4 mr-2" /> Delete
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => { setManageMode(false); setDuplicatesOnly(false); setSelected(new Set()); }}>
+                    <X className="w-4 h-4 mr-1" /> Done
+                  </Button>
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" className="w-4 h-4 accent-primary" checked={duplicatesOnly} onChange={(e) => setDuplicatesOnly(e.target.checked)} />
+                    Show possible duplicates only
+                  </label>
+                  <span className="text-xs text-muted-foreground w-full">
+                    Pick 2 to {MAX_MERGE} records of the same person to merge, or any records to delete. Possible duplicates have the same name or email address.
+                  </span>
+                </>
+              ) : !selectMode ? (
+                <>
                 <Button variant="outline" size="sm" onClick={() => setSelectMode(true)}>
                   <CheckSquare className="w-4 h-4 mr-2" /> Select members to email
                 </Button>
+                <Button variant="outline" size="sm" onClick={() => setManageMode(true)}>
+                  <Merge className="w-4 h-4 mr-2" /> Merge or delete members
+                </Button>
+                </>
               ) : (
                 <>
                   <span className="text-foreground font-medium">{selected.size} selected</span>
@@ -384,6 +464,7 @@ const Members = () => {
                               Legacy
                             </Badge>
                           )}
+                          {p.not_listed && <Badge variant="outline" className="text-[9px] shrink-0 text-muted-foreground">{p.not_listed}</Badge>}
                           {p.is_active && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-500 shrink-0" title="Active on the platform">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Active
@@ -392,6 +473,9 @@ const Members = () => {
                         </div>
                         {(p.headline || p.bio) && !anonymise && (
                           <p className="text-sm text-muted-foreground truncate mt-0.5">{p.headline || p.bio}</p>
+                        )}
+                        {manageMode && (
+                          <p className="text-xs text-foreground/80 truncate mt-1">{emailOf(p) || 'No email address'}</p>
                         )}
                         <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-muted-foreground">
                           {memberTypes.map((mt) => {
@@ -430,12 +514,13 @@ const Members = () => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: Math.min(i * 0.02, 0.5) }}
                   >
-                    {selectMode ? (
-                      canInvite(p) ? (
+                    {selectMode || manageMode ? (
+                      manageMode || canInvite(p) ? (
                         <div
                           role="checkbox"
                           tabIndex={0}
                           aria-checked={selected.has(p.id)}
+                          aria-label={name}
                           onClick={() => toggle(p.id)}
                           onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(p.id); } }}
                           className={`relative block w-full text-left rounded-xl cursor-pointer ${selected.has(p.id) ? 'ring-2 ring-primary' : ''}`}
@@ -480,14 +565,14 @@ const Members = () => {
                             · {emailStatusLabel[lastEmail[p.id].status] ?? lastEmail[p.id].status}
                           </span>
                         )}
-                        {!selectMode && (
+                        {!selectMode && !manageMode && (
                           <button type="button" onClick={() => setInviteFor(p.id)} className="text-primary hover:underline ml-1">
                             Resend
                           </button>
                         )}
                       </p>
                     )}
-                    {isAdmin && p.is_legacy && !emailBlock[p.id] && !lastEmail[p.id] && !invitedAt[p.id] && !selectMode && (
+                    {isAdmin && p.is_legacy && !emailBlock[p.id] && !lastEmail[p.id] && !invitedAt[p.id] && !selectMode && !manageMode && (
                       <button
                         type="button"
                         onClick={() => setInviteFor(p.id)}
@@ -514,6 +599,8 @@ const Members = () => {
           }}
         />
       )}
+      {isAdmin && <MergeMembersDialog members={picked} open={mergeOpen} onOpenChange={setMergeOpen} onMerged={pickedDone} />}
+      {isAdmin && <DeleteMembersDialog members={picked} open={deleteOpen} onOpenChange={setDeleteOpen} onDeleted={pickedDone} />}
       {isAdmin && (
         <BulkInviteDialog
           recipients={bulkRecipients}
