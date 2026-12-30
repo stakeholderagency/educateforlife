@@ -17,13 +17,14 @@ import type { Enums } from '@/integrations/supabase/types';
 import { useEffect } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import TagField from '@/components/TagField';
+import ContributeFields from '@/components/ContributeFields';
 import { HERE_FOR } from '@/lib/chat';
 
 type MemberType = Enums<'member_type'>;
 type WorkType = Enums<'work_type'>;
 type InterestCategory = Enums<'interest_category'>;
 
-const STEPS = ['Identity', 'What You Do', 'Interests & Mission', 'Collaboration'];
+const STEPS = ['Identity', 'What You Do', 'Interests & Mission', 'Collaboration', 'Contribute'];
 
 const memberTypeConfig: Record<MemberType, { icon: typeof Rocket; label: string; description: string }> = {
   entrepreneur: { icon: Rocket, label: 'Entrepreneur / Startup Founder', description: 'Building a startup or venture' },
@@ -72,7 +73,8 @@ const ProfileSetup = () => {
   const [workId, setWorkId] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [step, setStep] = useState(() => (typeof window !== 'undefined' && window.location.hash === '#matching' ? 3 : 0));
+  const [step, setStep] = useState(() => (typeof window !== 'undefined' && window.location.hash === '#matching' ? 3
+    : typeof window !== 'undefined' && window.location.hash === '#contribute' ? 4 : 0));
   const [saving, setSaving] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -117,6 +119,10 @@ const ProfileSetup = () => {
   const [seeking, setSeeking] = useState<string[]>([]);
   const [hereFor, setHereFor] = useState<string[]>([]);
   const [matchingOptIn, setMatchingOptIn] = useState(false);
+
+  // Step 5: Contribute. Ids of seed_activities; ones that are switched off now stay in the list.
+  const [contributeNote, setContributeNote] = useState('');
+  const [contributeActivities, setContributeActivities] = useState<string[]>([]);
 
   // Check for legacy member data to pre-fill
   useEffect(() => {
@@ -181,6 +187,8 @@ const ProfileSetup = () => {
     setSeeking(p.seeking || []);
     setHereFor(p.here_for || []);
     setMatchingOptIn(!!p.matching_opt_in);
+    setContributeNote(p.contribute_note || '');
+    setContributeActivities(p.contribute_activities || []);
     setAvatarUrl(p.avatar_url || null);
     setEmail(user.email || '');
     setPrefilled(true);
@@ -253,6 +261,11 @@ const ProfileSetup = () => {
 
   const handleSave = async () => {
     if (!user) return;
+    // New members answer every onboarding question once; when editing it stays optional.
+    if (!isEditing && !contributeNote.trim() && contributeActivities.length === 0) {
+      toast({ title: 'How would you like to contribute?', description: 'Tick at least one idea, or write a few words. You can change it any time.', variant: 'destructive' });
+      return;
+    }
     setSaving(true);
 
     // If claiming a legacy profile, fetch extra fields (join_date, referrer_email, referral_count)
@@ -314,6 +327,8 @@ const ProfileSetup = () => {
         seeking,
         here_for: hereFor,
         matching_opt_in: matchingOptIn,
+        contribute_note: contributeNote.trim() || null,
+        contribute_activities: contributeActivities,
         referrer_name: referrerName || null,
         onboarding_completed: true,
         ...legacyExtras,
@@ -449,7 +464,7 @@ const ProfileSetup = () => {
                 {i < step ? <Check className="w-4 h-4" /> : i + 1}
               </div>
               {i < STEPS.length - 1 && (
-                <div className={`w-8 h-0.5 ${i < step ? 'bg-primary' : 'bg-secondary'}`} />
+                <div className={`w-5 sm:w-8 h-0.5 ${i < step ? 'bg-primary' : 'bg-secondary'}`} />
               )}
             </div>
           ))}
@@ -743,6 +758,11 @@ const ProfileSetup = () => {
                     </div>
                   </div>
                 </div>
+              )}
+
+              {step === 4 && (
+                <ContributeFields note={contributeNote} onNote={setContributeNote}
+                  chosen={contributeActivities} onChosen={setContributeActivities} />
               )}
             </motion.div>
           </AnimatePresence>
