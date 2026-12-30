@@ -6,8 +6,10 @@ import { CONTRIBUTE_NOTE_MAX, CONTRIBUTE_QUESTION } from '@/lib/welcome';
 import { formatSeeds } from '@/lib/seeds';
 
 /** Last step of profile setup: how a member would like to contribute, in words and as ticked Seeds activities. */
-const ContributeFields = ({ note, onNote, chosen, onChosen }: {
+const ContributeFields = ({ note, onNote, chosen, onChosen, legacy = false }: {
   note: string; onNote: (v: string) => void; chosen: string[]; onChosen: (v: string[]) => void;
+  /** Legacy members can offer the same things, but don't earn Seeds. */
+  legacy?: boolean;
 }) => {
   const { activities, failed, reload } = useContributeActivities();
   return (
@@ -30,9 +32,9 @@ const ContributeFields = ({ note, onNote, chosen, onChosen }: {
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" />
       ) : activities.length > 0 && (
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-medium">Ways to help, and earn Seeds</legend>
+          <legend className="mb-1 text-sm font-medium">{legacy ? 'Ways to help' : 'Ways to help, and earn Seeds'}</legend>
           <p className="pb-1 text-[13px] text-muted-foreground">
-            Tick as many as you like. This is not a commitment: it tells us who to ask. You earn the Seeds once you have done it.
+            Tick as many as you like. This is not a commitment: it tells us who to ask.{!legacy && ' You earn the Seeds once you have done it.'}
           </p>
           {activities.map((a) => {
             const on = chosen.includes(a.id);
@@ -44,7 +46,7 @@ const ContributeFields = ({ note, onNote, chosen, onChosen }: {
                   <span className="block font-medium">{a.title}</span>
                   {a.description && <span className="block text-[13px] text-muted-foreground">{a.description}</span>}
                 </span>
-                {a.seeds !== null && <span className="shrink-0 font-bold text-warm">+{formatSeeds(a.seeds)}</span>}
+                {!legacy && a.seeds !== null && <span className="shrink-0 font-bold text-warm">+{formatSeeds(a.seeds)}</span>}
               </label>
             );
           })}
