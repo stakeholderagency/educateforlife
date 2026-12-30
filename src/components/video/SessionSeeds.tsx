@@ -14,9 +14,9 @@ const UUID = /^[0-9a-f-]{36}$/i;
  * Seeds above a live video call. In a scheduled event the organiser chose beforehand: the
  * question comes by itself just before the end, or never. In an unplanned call the facilitator
  * asks, and only the request's id travels between browsers. What is shown and who may confirm
- * always comes from the database.
+ * always comes from the database. Legacy members confirm others but don't ask for Seeds themselves.
  */
-const SessionSeeds = ({ teamId, userId }: { teamId: string | null; userId: string }) => {
+const SessionSeeds = ({ teamId, userId, legacy }: { teamId: string | null; userId: string; legacy: boolean }) => {
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<{ id: string; claim: SeedClaimToConfirm } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -93,7 +93,7 @@ const SessionSeeds = ({ teamId, userId }: { teamId: string | null; userId: strin
           <Button size="icon" variant="ghost" aria-label="Close" onClick={close}><X className="h-4 w-4" /></Button>
         </div>
       )}
-      {eventId === null && (
+      {eventId === null && !legacy && (
         <Button variant="outline" size="sm" className="gap-2" onClick={() => setOpen(true)}>
           <SeedsIcon className="h-4 w-4" /> I led this session
         </Button>
