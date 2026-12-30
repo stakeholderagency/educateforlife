@@ -6,6 +6,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
+import { isLegacyMember } from '@/lib/legacy';
 import { type BuilderTerms, formatMoney, loadPublicBuilderTerms } from '@/lib/builderTerms';
 
 const pathwaysIncludes = [
@@ -72,7 +73,8 @@ const builderPaths = [
 ];
 
 /** Puts the real amounts in the price lines once an admin shows them (/admin/builder-terms). */
-const priceLines = (path: (typeof builderPaths)[number], terms: BuilderTerms | null) => {
+const priceLines = (path: (typeof builderPaths)[number], terms: BuilderTerms | null, legacy: boolean) => {
+  if (path.id === 'path-b' && legacy) return { price: 'Free for you', note: 'Your Legacy status covers the monthly fee, for life.' };
   if (path.id === 'path-a' && terms && terms.revenue_share_percent !== null) {
     return { price: path.price, note: `Then ${terms.revenue_share_percent}% of revenue. No revenue, no share.` };
   }
@@ -228,8 +230,8 @@ const Programs = () => {
                           </div>
                           <h4 className="text-xl font-display font-semibold mb-2">{path.title}</h4>
                           <p className="text-muted-foreground leading-relaxed mb-5">{path.body}</p>
-                          <p className="text-lg font-display font-semibold">{priceLines(path, terms).price}</p>
-                          <p className="text-sm text-muted-foreground mb-5">{priceLines(path, terms).note}</p>
+                          <p className="text-lg font-display font-semibold">{priceLines(path, terms, isLegacyMember(profile)).price}</p>
+                          <p className="text-sm text-muted-foreground mb-5">{priceLines(path, terms, isLegacyMember(profile)).note}</p>
                           <ul className="space-y-3">
                             {path.points.map((point) => (
                               <li key={point} className="flex gap-3">
