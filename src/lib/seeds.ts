@@ -88,6 +88,7 @@ export const claimErrorMessage = (message: string) => {
   if (message.includes('bad_beneficiary')) return 'Please choose another member. This one cannot confirm it.';
   if (message.includes('bad_participants')) return 'Enter how many people took part, as a whole number.';
   if (message.includes('scheduled_event')) return 'You scheduled an activity that day. Its Seeds follow the choice you made when you scheduled it.';
+  if (message.includes('legacy_member')) return 'Legacy members have free access for life and do not earn Seeds.';
   if (message.includes('not_a_member')) return 'Complete your profile before you earn Seeds.';
   return 'Could not send this. Please try again.';
 };
