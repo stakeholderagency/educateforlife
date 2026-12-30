@@ -54,6 +54,14 @@ Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern c
 - `settle_seed_claim()` is the only place a claim is decided and Seeds move. Overruling an approval adds a negative ledger row; nothing is edited or deleted. A claim keeps the title, Seeds and number of confirmations needed as they were when it was sent.
 - `seed_activities`: admins set the Seeds per activity; without a number, or switched off, members don't see it. Thanks in chat (`contribution_events`) do not earn Seeds yet.
 
+## Legacy members: free for life, no Seeds (Lazi, 2026-12-30)
+
+- Members with `profiles.is_legacy_member` (activated a legacy account) join all community activities at no charge and don't earn Seeds. They can host and contribute like everyone else. Migration `20270102090000_legacy_free_access.sql`.
+- **Nothing charges for activities yet. Whatever adds a price to one must let `has_legacy_access(user_id)` in for free.** The Builders Path B fee is not a community activity and still applies.
+- The database refuses their claims and approvals (`legacy_member`) and clears `community_events.seed_activity_id` on events they organise. On becoming Legacy, open claims turn `withdrawn`; Seeds they already have stay.
+- UI: `LegacyStatus` replaces the Seeds balance (`isLegacyMember()` in `lib/legacy.ts`). They still confirm other members' claims.
+- Signing up with the email of a legacy record (`ProfileSetup`) also makes a member Legacy: the `legacy_record_claimed` trigger does it when the record is deleted.
+
 ## How members want to contribute (Lazi, 2026-12-30)
 
 - Last step of `/profile/setup` (`ContributeFields`): free text (`profiles.contribute_note`) plus any of the Seeds activities (`profiles.contribute_activities`, ids of `seed_activities`; migration `20270101090000_contribute.sql`). New members must give at least one of the two; members who edit their profile may leave it empty.
