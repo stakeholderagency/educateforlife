@@ -20,6 +20,14 @@ Recreated 2026-10-28 from the Lovable project `96630f1e-46ba-4a76-9889-a6154b0b1
 - **Emails change only through the `member-account` function** (`admin_set_email`): the login email in `auth.users` (at once, no confirmation mail), `email_contacts` and Brevo; for legacy members `set_legacy_email()`, which also ends open invites. Never write `legacy_members.email` directly.
 - Admins read the full `profiles` row on `/members/:userId`, plus the login email from `admin_member_account()`. The onboarding questions and answers (`WelcomeAnswers`) show to the member and to admins; the question wording lives in `lib/welcome.ts`.
 
+## Merging and deleting members (Lazi, 2026-12-30)
+
+- "Merge or delete members" in the directory (admins; `MergeMembersDialog`, `DeleteMembersDialog`, `lib/memberDuplicates.ts`). While it is on, the list also shows email addresses and the accounts the directory leaves out (signup not finished, hidden).
+- Everything goes through `member-account` (`admin_merge`, `admin_delete`), which calls the service-role functions in migration `20261231090000_merge_delete_members.sql` and then updates Brevo. Never delete rows from `legacy_members` or `auth.users` directly.
+- `admin_merge_members()` is one transaction. An account always wins over a legacy record. `move_member_rows()` follows every foreign key to `auth.users`; **a new table that stores a member id without such a foreign key must be added there by hand**.
+- Admin accounts can't be deleted or merged away. `matching_opt_in` stays the kept account's own. An unsubscribe from any merged address counts for the merged member, also later (`remove_member()` looks up `removed_members.merged_emails`).
+- Both leave a row in `removed_members` (`merged`, `deleted_by_admin`), shown at `/admin/removed`.
+
 ## Video rooms (Whereby Embedded)
 
 Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern copied from `~/sprinthero` (`whereby.server.ts`, `TeamRoom.tsx`).
