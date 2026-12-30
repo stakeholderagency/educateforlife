@@ -29,8 +29,6 @@ const navLinks: NavLink[] = [
   { label: "Programs", href: "/programs" },
   { label: "Skills", href: "/skills" },
   { label: "Library", href: "/library" },
-  { label: "Chat", href: "/chat" },
-  { label: "Townhall", href: "/townhall", authOnly: true },
   { label: "Features", href: "/#features" },
   { label: "Members", href: "/members" },
   { label: "People", href: "/people", authOnly: true },
