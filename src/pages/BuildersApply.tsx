@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
+import { isLegacyMember } from '@/lib/legacy';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
@@ -177,6 +178,7 @@ const BuildersApply = () => {
     if (wanted) setForm((f) => (f.path ? f : { ...f, path: wanted }));
   }, [params]);
 
+  const legacy = isLegacyMember(profile);
   const termsReady = terms !== undefined && terms !== 'failed';
   const shownTerms = termsReady ? (terms as CurrentTerms) : null;
 
@@ -415,7 +417,7 @@ const BuildersApply = () => {
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {(Object.keys(builderPathLabels) as BuilderPath[]).map((path) => {
-              const cost = pathCost(path, terms);
+              const cost = pathCost(path, terms, legacy);
               const chosen = form.path === path;
               return (
                 <label
@@ -589,12 +591,14 @@ const BuildersApply = () => {
         <section className="rounded-xl border border-warm/30 bg-warm/5 p-6 space-y-3">
           <h2 className="text-lg font-display font-semibold">What you agree to</h2>
           <p className="text-muted-foreground leading-relaxed">
-            {builderPathLabels[form.path]}: {pathCost(form.path, shownTerms).price}. {pathCost(form.path, shownTerms).note}
+            {builderPathLabels[form.path]}: {pathCost(form.path, shownTerms, legacy).price}. {pathCost(form.path, shownTerms, legacy).note}
           </p>
           <p className="text-muted-foreground leading-relaxed">
             {form.path === 'co_creator'
               ? 'You share revenue only for as long as you are a Builder.'
-              : 'You pay nothing when you apply.'}
+              : legacy
+                ? 'This is personal. People you invite join as new members, with the usual costs.'
+                : 'You pay nothing when you apply.'}
           </p>
           <label className="flex items-start gap-3 cursor-pointer">
             <input
@@ -606,7 +610,9 @@ const BuildersApply = () => {
             <span>
               {form.path === 'co_creator'
                 ? 'I understand and agree to the revenue share.'
-                : 'I understand and agree to the monthly membership fee.'}{' '}
+                : legacy
+                  ? 'I understand that Path B is free for me as a Legacy member.'
+                  : 'I understand and agree to the monthly membership fee.'}{' '}
               <span className="text-primary">*</span>
             </span>
           </label>

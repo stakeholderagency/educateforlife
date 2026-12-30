@@ -57,7 +57,9 @@ Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern c
 ## Legacy members: free for life, no Seeds (Lazi, 2026-12-30)
 
 - Members with `profiles.is_legacy_member` (activated a legacy account) join all community activities at no charge and don't earn Seeds. They can host and contribute like everyone else. Migration `20270102090000_legacy_free_access.sql`.
-- **Nothing charges for activities yet. Whatever adds a price to one must let `has_legacy_access(user_id)` in for free.** The Builders Path B fee is not a community activity and still applies.
+- **Nothing charges for activities yet. Whatever adds a price to one must let `has_legacy_access(user_id)` in for free.**
+- Builders Path B is free for them too: `my_builder_fee()` returns 0 (migration `20270103090000_legacy_path_b_free.sql`), and `pathCost()` says so.
+- The status is personal. People they invite are ordinary new members and pay as everyone else; never copy `is_legacy_member` to an invited or referred member.
 - The database refuses their claims and approvals (`legacy_member`) and clears `community_events.seed_activity_id` on events they organise. On becoming Legacy, open claims turn `withdrawn`; Seeds they already have stay.
 - UI: `LegacyStatus` replaces the Seeds balance (`isLegacyMember()` in `lib/legacy.ts`). They still confirm other members' claims.
 - Signing up with the email of a legacy record (`ProfileSetup`) also makes a member Legacy: the `legacy_record_claimed` trigger does it when the record is deleted.

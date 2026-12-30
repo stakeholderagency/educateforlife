@@ -18,9 +18,10 @@ export const builderPathLabels: Record<BuilderPath, string> = {
   independent: 'Path B · Independent',
 };
 
-/** What a path costs in words, from the amounts at /admin/builder-terms. */
-export const pathCost = (path: BuilderPath, terms: BuilderTerms | null) => {
+/** What a path costs in words, from the amounts at /admin/builder-terms. Path B is free for Legacy members. */
+export const pathCost = (path: BuilderPath, terms: BuilderTerms | null, legacy = false) => {
   if (path === 'independent') {
+    if (legacy) return { price: 'Free for you', note: 'Your Legacy status covers the monthly fee, for life. No revenue share.' };
     return terms && terms.monthly_fee !== null
       ? { price: `${formatMoney(terms.monthly_fee, terms.currency)} per month`, note: 'No revenue share. What you earn is yours.' }
       : { price: 'Monthly membership fee', note: 'The amount is not set yet. We confirm it with you before you start. No revenue share.' };

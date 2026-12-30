@@ -20,7 +20,7 @@ type Application = Tables<'builder_applications'>;
 type Applicant = Pick<
   Tables<'public_profiles'>,
   'user_id' | 'display_name' | 'full_name' | 'avatar_url' | 'headline' | 'location_city' | 'location_country' | 'join_date'
->;
+> & { is_legacy_member?: boolean };
 
 const filters: { key: 'open' | ApplicationStatus | 'all'; label: string }[] = [
   { key: 'open', label: 'Open' },
@@ -93,9 +93,10 @@ const AdminApplications = () => {
     if (ids.length) {
       const { data: profs } = await supabase
         .from('public_profiles')
-        .select('user_id, display_name, full_name, avatar_url, headline, location_city, location_country, join_date')
+        .select('user_id, is_legacy_member, display_name, full_name, avatar_url, headline, location_city, location_country, join_date')
         .in('user_id', ids);
-      setPeople(new Map((profs ?? []).filter((p) => p.user_id).map((p) => [p.user_id as string, p])));
+      // The generated types don't know is_legacy_member yet.
+      setPeople(new Map(((profs ?? []) as unknown as Applicant[]).filter((p) => p.user_id).map((p) => [p.user_id as string, p])));
     }
   };
 
@@ -147,6 +148,7 @@ const AdminApplications = () => {
 
   /** The cost as the applicant saw it, which may differ from today's terms. */
   const agreedTo = (a: Application) => {
+    if (a.path === 'independent' && people.get(a.user_id)?.is_legacy_member) return 'Path B, free as a Legacy member';
     if (a.terms_id === null) {
       return a.path === 'independent' ? 'A monthly fee, no amount shown' : 'A revenue share, no percentage shown';
     }
@@ -290,7 +292,7 @@ const AdminApplications = () => {
                 <Detail label="Path" value={builderPathLabels[selected.path as BuilderPath]} />
                 <Detail label="Agreed to" value={agreedTo(selected)} />
                 {selected.status === 'accepted' && selected.path === 'independent' && (
-                  <Detail label="Monthly fee" value={paidUntil.has(selected.user_id) ? `Paid with Seeds until ${fmt(paidUntil.get(selected.user_id)!)}` : 'No month paid with Seeds yet'} />
+                  <Detail label="Monthly fee" value={people.get(selected.user_id)?.is_legacy_member ? 'Free: Legacy member' : paidUntil.has(selected.user_id) ? `Paid with Seeds until ${fmt(paidUntil.get(selected.user_id)!)}` : 'No month paid with Seeds yet'} />
                 )}
                 <Detail label="Who they want to help" value={selected.who_you_serve} />
                 <Detail label="Their problem" value={selected.problem} />

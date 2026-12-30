@@ -11,8 +11,9 @@ const LegacyStatus = ({ className = '', children }: { className?: string; childr
       <p className="font-display text-2xl font-bold leading-tight text-warm">Legacy member</p>
     </div>
     <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
-      Your Legacy status gives you free access to all community activities, for life. You don't need Seeds, so you don't
-      collect them. You are still very welcome to host a session or help in other ways.
+      Your Legacy status gives you free access to all community activities and Builders Path B, for life. You don't need
+      Seeds, so you don't collect them. You are still very welcome to host a session or help in other ways. The status is
+      yours alone: people you invite join as new members.
     </p>
     {children}
     <Button asChild size="sm" variant="outline" className="mt-3 w-full sm:w-auto">
