@@ -22,6 +22,8 @@ import IntroVideoCard from '@/components/IntroVideoCard';
 import WelcomeAnswers from '@/components/WelcomeAnswers';
 import ContributeAnswers from '@/components/ContributeAnswers';
 import AdminAccountDetails from '@/components/AdminAccountDetails';
+import LegacyStatus from '@/components/LegacyStatus';
+import { isLegacyMember } from '@/lib/legacy';
 import MatchingCard from '@/components/MatchingCard';
 import ConnectRequest from '@/components/ConnectRequest';
 import { rememberReturn } from '@/lib/returnTo';
@@ -152,12 +154,15 @@ const MemberProfile = () => {
                 <AvatarFallback className="text-xl font-display bg-primary/20 text-primary">{initials}</AvatarFallback>
               </Avatar>
               <div className="flex-1">
-                <div className="flex items-center gap-3 mb-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1">
                   <h1 className="font-display text-2xl font-bold text-foreground">
                     {p.first_name || p.last_name
                       ? `${p.first_name || ''} ${p.last_name || ''}`.trim()
                       : profile.display_name || profile.full_name}
                   </h1>
+                  {isLegacyMember(profile) && (
+                    <Badge className="shrink-0 border-warm/30 bg-warm/15 text-warm hover:bg-warm/15" title="Activated Legacy account">Legacy</Badge>
+                  )}
                   {isOwnProfile && (
                     <Link to="/profile/setup">
                       <Button variant="ghost" size="sm"><Edit className="w-4 h-4 mr-1" /> Edit</Button>
@@ -237,6 +242,8 @@ const MemberProfile = () => {
           </div>
 
           {isAdmin && full && <AdminAccountDetails key={full.user_id} profile={full} />}
+
+          {isOwnProfile && isLegacyMember(profile) && <LegacyStatus className="mb-6" />}
 
           {isOwnProfile && <MatchingCard className="mb-6" />}
 

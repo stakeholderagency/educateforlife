@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import TagField from '@/components/TagField';
 import ContributeFields from '@/components/ContributeFields';
 import { HERE_FOR } from '@/lib/chat';
+import { isLegacyMember } from '@/lib/legacy';
 
 type MemberType = Enums<'member_type'>;
 type WorkType = Enums<'work_type'>;
@@ -762,7 +763,8 @@ const ProfileSetup = () => {
 
               {step === 4 && (
                 <ContributeFields note={contributeNote} onNote={setContributeNote}
-                  chosen={contributeActivities} onChosen={setContributeActivities} />
+                  chosen={contributeActivities} onChosen={setContributeActivities}
+                  legacy={!!legacyId || isLegacyMember(profile)} />
               )}
             </motion.div>
           </AnimatePresence>

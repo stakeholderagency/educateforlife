@@ -104,7 +104,8 @@ const AdminSeeds = () => {
     setReviewing(c.id);
     const { error } = await seedRpc('review_seed_claim', { _claim_id: c.id, _approve: approve, _message: messages[c.id] || null });
     setReviewing(null);
-    if (error) toast.error(error.message.includes('not_open') ? 'This was already decided or withdrawn.' : 'Could not save that.');
+    if (error?.message.includes('legacy_member')) toast.error('Legacy members do not earn Seeds.');
+    else if (error) toast.error(error.message.includes('not_open') ? 'This was already decided or withdrawn.' : 'Could not save that.');
     else toast.success(approve ? `${formatSeeds(c.seeds)} Seeds added.` : 'Declined. The member is told.');
     loadClaims();
   };

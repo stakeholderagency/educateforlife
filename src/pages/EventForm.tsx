@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { EVENT_KINDS } from '@/lib/hub';
+import { isLegacyMember } from '@/lib/legacy';
 import { formatSeeds, loadEventActivities, type SeedActivity } from '@/lib/seeds';
 import {
   EVENT_SELECT, LOCATION_KINDS, REPEATS, monthlyLabel, myTimeZone, seriesStarts,
@@ -30,7 +31,7 @@ const EventForm = () => {
   const { id } = useParams();
   const editing = Boolean(id);
   const navigate = useNavigate();
-  const { user, loading: authLoading, isAdmin } = useAuth();
+  const { user, profile, loading: authLoading, isAdmin } = useAuth();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [canHost, setCanHost] = useState(false);
   const [ledGroups, setLedGroups] = useState<Group[]>([]);
@@ -56,6 +57,7 @@ const EventForm = () => {
   const [remind1d, setRemind1d] = useState(true);
   const [remind2h, setRemind2h] = useState(true);
   const [activities, setActivities] = useState<SeedActivity[] | null>(null);
+  const [organiserLegacy, setOrganiserLegacy] = useState(false); // of an event being edited
   const [requestSeeds, setRequestSeeds] = useState(false);
   const [activityId, setActivityId] = useState('');
 
@@ -92,6 +94,10 @@ const EventForm = () => {
         setCapacity(ev.capacity ? String(ev.capacity) : ''); setGuests(String(ev.guests_per_member));
         setRemind1d(ev.remind_1d); setRemind2h(ev.remind_2h);
         setRequestSeeds(!!ev.seed_activity_id); setActivityId(ev.seed_activity_id ?? '');
+        if (ev.created_by) {
+          const { data: organiser } = await supabase.from('public_profiles' as any).select('is_legacy_member').eq('user_id', ev.created_by).maybeSingle();
+          setOrganiserLegacy(isLegacyMember(organiser));
+        }
         const leadsIt = !!ev.team_id && led.some((g: Group) => g.id === ev.team_id);
         setAllowed(isAdmin || (Boolean(host) && ev.created_by === user.id) || leadsIt);
       } else {
@@ -100,6 +106,8 @@ const EventForm = () => {
     })();
   }, [user, id, isAdmin, teamParam]);
 
+  // Legacy members host for free and don't earn Seeds (the database enforces it too).
+  const noSeeds = editing ? organiserLegacy : isLegacyMember(profile);
   const hostOrAdmin = canHost || isAdmin;
   const kinds = hostOrAdmin ? EVENT_KINDS : EVENT_KINDS.filter((k) => k.value === 'workgroup');
   const groupsForRoom = hostOrAdmin ? allGroups : ledGroups;
@@ -126,7 +134,7 @@ const EventForm = () => {
     const cap = capacity.trim() ? Number(capacity) : null;
     if (cap !== null && (!Number.isInteger(cap) || cap < 1 || cap > 10000)) return toast.error('Seats must be a whole number, 1 or more.');
 
-    if (requestSeeds && !activity && !activityId) return toast.error('The Seeds activities could not be loaded. Try again in a moment.');
+    if (requestSeeds && !noSeeds && !activity && !activityId) return toast.error('The Seeds activities could not be loaded. Try again in a moment.');
 
     const row = {
       title: title.trim(),
@@ -141,7 +149,7 @@ const EventForm = () => {
       remind_1d: remind1d,
       remind_2h: remind2h,
       // Keep an activity that is switched off for now, so saving other changes doesn't drop the choice.
-      seed_activity_id: requestSeeds ? activity?.id ?? (activityId || null) : null,
+      seed_activity_id: requestSeeds && !noSeeds ? activity?.id ?? (activityId || null) : null,
     };
     const length = endsAt ? endsAt.getTime() - startsAt.getTime() : null;
 
@@ -280,7 +288,11 @@ const EventForm = () => {
 
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium">Seeds</legend>
-        {activities && activities.length === 0 && !requestSeeds ? (
+        {noSeeds ? (
+          <p className="text-sm text-muted-foreground">
+            {!editing || original?.created_by === user?.id ? 'You are a Legacy member, so your activities do' : 'The organiser is a Legacy member, so this activity does'} not request Seeds.
+          </p>
+        ) : activities && activities.length === 0 && !requestSeeds ? (
           <p className="text-sm text-muted-foreground">No activity earns Seeds yet. An admin sets this.</p>
         ) : (
           <>
