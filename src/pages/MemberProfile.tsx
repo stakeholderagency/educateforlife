@@ -20,6 +20,7 @@ import { hereForLabel } from '@/lib/chat';
 import { shortName } from '@/lib/hub';
 import IntroVideoCard from '@/components/IntroVideoCard';
 import WelcomeAnswers from '@/components/WelcomeAnswers';
+import ContributeAnswers from '@/components/ContributeAnswers';
 import AdminAccountDetails from '@/components/AdminAccountDetails';
 import MatchingCard from '@/components/MatchingCard';
 import ConnectRequest from '@/components/ConnectRequest';
@@ -242,6 +243,11 @@ const MemberProfile = () => {
           {answers && (
             <WelcomeAnswers answers={answers} own={isOwnProfile} className="mb-6"
               editTo={isOwnProfile ? '/welcome' : `/admin/members/${userId}#answers`} />
+          )}
+
+          {answers && (
+            <ContributeAnswers answers={answers} own={isOwnProfile} isAdmin={isAdmin} className="mb-6"
+              editTo={isOwnProfile ? '/profile/setup#contribute' : `/admin/members/${userId}#contribute`} />
           )}
 
           {userId && (

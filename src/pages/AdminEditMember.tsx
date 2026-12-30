@@ -10,12 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
+import { useContributeActivities } from '@/hooks/useContributeActivities';
 import { skills as SKILLS } from '@/data/skills';
 import { supabase } from '@/integrations/supabase/client';
 import type { TablesUpdate } from '@/integrations/supabase/types';
 import { HELP_WAYS, HERE_FOR } from '@/lib/chat';
 import { isSafeUrl } from '@/lib/url-utils';
-import { WELCOME_QUESTIONS as Q } from '@/lib/welcome';
+import { CONTRIBUTE_NOTE_MAX, WELCOME_QUESTIONS as Q } from '@/lib/welcome';
 
 // Every value on the form is text or a list of texts, so changes are easy to compare.
 type Form = Record<string, string | string[]>;
@@ -23,9 +24,9 @@ type Interest = { id?: string; interest: string; category: string };
 
 const SHARED_TEXT = ['first_name', 'last_name', 'display_name', 'headline', 'bio', 'location_city', 'location_country',
   'join_date', 'referrer_name', 'referrer_email', 'avatar_url'];
-const PROFILE_TEXT = [...SHARED_TEXT, 'phone', 'mission_statement', 'looking_for', 'offering', 'linkedin_url', 'website_url'];
+const PROFILE_TEXT = [...SHARED_TEXT, 'phone', 'mission_statement', 'looking_for', 'offering', 'linkedin_url', 'website_url', 'contribute_note'];
 // NOT NULL lists, and lists that may be empty (saved as null).
-const PROFILE_LISTS = ['here_for', 'goals', 'growing_skills', 'help_ways', 'seeking', 'offers'];
+const PROFILE_LISTS = ['here_for', 'goals', 'growing_skills', 'help_ways', 'seeking', 'offers', 'contribute_activities'];
 const NULLABLE_LISTS = ['member_type', 'skills'];
 const WORK_TEXT = ['work_type', 'organization_name', 'organization_domain', 'role_title', 'description'];
 
@@ -103,6 +104,7 @@ const AdminEditMember = () => {
   const { hash } = useLocation();
   const back = isLegacy ? `/members/legacy/${legacyId}` : `/members/${userId}`;
 
+  const { activities } = useContributeActivities(true);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading');
   const [before, setBefore] = useState<Form>({});
   const [form, setForm] = useState<Form>({});
@@ -450,6 +452,18 @@ const AdminEditMember = () => {
               <Chips label={Q.help} options={HELP_WAYS} value={list('help_ways')} onChange={(v) => set('help_ways', v)} />
               <TagField id="m-seeking" label="Something specific they are looking for" max={8} value={list('seeking')} onChange={(v) => set('seeking', v)} placeholder="Add something" />
               <TagField id="m-offers" label={Q.offers} max={8} value={list('offers')} onChange={(v) => set('offers', v)} placeholder="Add something" />
+            </Section>
+          </div>
+
+          <div id="contribute" className="scroll-mt-24">
+            <Section title="How they would like to contribute" hint="From the last step of profile setup. The activities are the ones that earn Seeds.">
+              <Chips label="Activities" options={(activities ?? []).map((a) => ({ value: a.id, label: a.title }))}
+                value={list('contribute_activities')} onChange={(v) => set('contribute_activities', v)} />
+              <div className="space-y-2">
+                <Label htmlFor="m-contribute_note">In their own words</Label>
+                <Textarea id="m-contribute_note" rows={3} maxLength={CONTRIBUTE_NOTE_MAX} value={text('contribute_note')}
+                  onChange={(e) => set('contribute_note', e.target.value)} />
+              </div>
             </Section>
           </div>
         </>

@@ -7,3 +7,7 @@ export const WELCOME_QUESTIONS = {
   offers: 'What could you offer others?',
   matching: 'May we suggest you to fellow members?',
 } as const;
+
+/** Asked as the last step of profile setup (/profile/setup), not on /welcome. */
+export const CONTRIBUTE_QUESTION = 'How would you like to contribute?';
+export const CONTRIBUTE_NOTE_MAX = 1000;

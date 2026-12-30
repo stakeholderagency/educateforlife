@@ -54,6 +54,12 @@ Same Whereby account as Sprinthero (`stakeholder-agency.whereby.com`); pattern c
 - `settle_seed_claim()` is the only place a claim is decided and Seeds move. Overruling an approval adds a negative ledger row; nothing is edited or deleted. A claim keeps the title, Seeds and number of confirmations needed as they were when it was sent.
 - `seed_activities`: admins set the Seeds per activity; without a number, or switched off, members don't see it. Thanks in chat (`contribution_events`) do not earn Seeds yet.
 
+## How members want to contribute (Lazi, 2026-12-30)
+
+- Last step of `/profile/setup` (`ContributeFields`): free text (`profiles.contribute_note`) plus any of the Seeds activities (`profiles.contribute_activities`, ids of `seed_activities`; migration `20270101090000_contribute.sql`). New members must give at least one of the two; members who edit their profile may leave it empty.
+- Ticking records interest and never earns Seeds. Activity descriptions show here and in the Earn Seeds dialog, so word them as what you do ("Lead a session"), not what you did.
+- Shown on the profile to the member and admins only (`ContributeAnswers`). Find volunteers with `contribute_activities @> ARRAY['<activity id>']::uuid[]`; there is no search page yet.
+
 ## Activity hub (/hub)
 
 The members' home base (migration `20261220090000_activity_hub.sql`): Townhall banner, the chat built in (`components/hub/HubChat.tsx`, latest 40 messages; /chat keeps the full history), Coming up, Townhall recordings, For you links, work groups.
