@@ -10,10 +10,12 @@ import { supabase } from '@/integrations/supabase/client';
 
 interface Removed {
   id: string;
-  reason: 'unsubscribed' | 'spam_report' | 'declined_invitation' | 'account_deleted';
+  reason: 'unsubscribed' | 'spam_report' | 'declined_invitation' | 'account_deleted' | 'deleted_by_admin' | 'merged';
   name: string | null;
   email: string | null;
   removed_at: string;
+  merged_into_user_id: string | null;
+  merged_into_legacy_id: string | null;
 }
 
 const reasonLabel: Record<Removed['reason'], string> = {
@@ -21,6 +23,8 @@ const reasonLabel: Record<Removed['reason'], string> = {
   spam_report: 'Marked our email as spam',
   declined_invitation: 'Declined Legacy invitation',
   account_deleted: 'Deleted their account',
+  deleted_by_admin: 'Deleted by an admin',
+  merged: 'Merged duplicate',
 };
 
 /** Admin list of members removed from the directory, for any reason. */
@@ -38,7 +42,7 @@ const AdminRemoved = () => {
     if (!isAdmin) return;
     supabase
       .from('removed_members' as any)
-      .select('id, reason, name, email, removed_at')
+      .select('id, reason, name, email, removed_at, merged_into_user_id, merged_into_legacy_id')
       .order('removed_at', { ascending: false })
       .then(({ data }) => setRows((data || []) as any));
   }, [isAdmin]);
@@ -80,6 +84,7 @@ const AdminRemoved = () => {
         </div>
         <p className="text-muted-foreground">
           People who left the member directory: they unsubscribed, declined their Legacy invitation, or deleted their account.
+          Records an admin deleted or merged into another one are listed here too.
         </p>
       </header>
 
@@ -103,7 +108,16 @@ const AdminRemoved = () => {
                 <tr key={r.id} className="border-t border-border">
                   <td className="px-4 py-3 text-foreground">{r.name || '—'}</td>
                   <td className="px-4 py-3">{r.email ? <a href={`mailto:${r.email}`} className="text-primary hover:underline">{r.email}</a> : '—'}</td>
-                  <td className="px-4 py-3"><Badge variant="secondary">{reasonLabel[r.reason] ?? r.reason}</Badge></td>
+                  <td className="px-4 py-3"><Badge variant="secondary">{reasonLabel[r.reason] ?? r.reason}</Badge>
+                    {(r.merged_into_user_id || r.merged_into_legacy_id) && (
+                      <Link
+                        to={r.merged_into_user_id ? `/members/${r.merged_into_user_id}` : `/members/legacy/${r.merged_into_legacy_id}`}
+                        className="ml-2 text-primary hover:underline"
+                      >
+                        See the record kept
+                      </Link>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{new Date(r.removed_at).toLocaleDateString()}</td>
                 </tr>
               ))}
